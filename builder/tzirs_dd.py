@@ -311,6 +311,36 @@ def _local(tag):
     return tag.rsplit("}", 1)[-1] if "}" in tag else tag
 
 
+_MON = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+
+
+def iso_day(s, dayfirst=True):
+    """A listing date as YYYY-MM-DD: '2022-03-04', '04/03/2022' (day first unless told), '30-Mar-18',
+    '4 March 2022', '2002.3.1', a datetime. Empty when no clear date."""
+    if hasattr(s, "strftime"):
+        return s.strftime("%Y-%m-%d")
+    s = str(s or "").strip()
+    m = re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", s)
+    if m:
+        y, mo, d = (int(x) for x in m.groups())
+    else:
+        m = re.search(r"(\d{1,2})[/.](\d{1,2})[/.](\d{4})", s)
+        if m:
+            a, b, y = (int(x) for x in m.groups())
+            d, mo = (a, b) if dayfirst else (b, a)
+        else:
+            m = re.search(r"(\d{1,2})[- ]([A-Za-z]{3})[a-z]*\.?[- ,]+(\d{4}|\d{2})\b", s)
+            if not m or m.group(2).lower() not in _MON:
+                return ""
+            d, mo, y = int(m.group(1)), _MON[m.group(2).lower()], int(m.group(3))
+            if y < 100:
+                y += 2000 if y < 70 else 1900
+    try:
+        return dt.date(y, mo, d).isoformat()
+    except ValueError:
+        return ""
+
+
 def _finish(rec, blob):
     imos = set(rec.get("imos") or [])
     imos.update(find_vessel_imos(blob))
@@ -320,6 +350,7 @@ def _finish(rec, blob):
         # some lists record ships as "entities"; a ship IMO number in the record marks it as a ship
         rec["type"] = "vessel"
     rec["info"] = (rec.get("info") or "")[:600]
+    rec["listed"] = rec.get("listed") or ""
     return rec
 
 
@@ -346,6 +377,7 @@ def parse_un(src):
             "type": "individual" if tag == "INDIVIDUAL" else "entity",
             "program": get("UN_LIST_TYPE"),
             "info": get("COMMENTS1"),
+            "listed": iso_day(get("LISTED_ON").split(" ")[0] if get("LISTED_ON") else ""),
         }
         recs.append(_finish(rec, blob))
         el.clear()
@@ -359,6 +391,7 @@ def parse_eu(src):
         if _local(el.tag) != "sanctionEntity":
             continue
         names, idnums, remarks, stype, regs = [], [], [], "", []
+        pubs = [iso_day(c.get("publicationDate")) for c in el if _local(c.tag) == "regulation" and c.get("publicationDate")]
         for c in el.iter():
             t = _local(c.tag)
             if t == "nameAlias":
@@ -377,7 +410,8 @@ def parse_eu(src):
         if re.search(r"\b(vessel|ship)\b", " ".join(idnums + remarks), re.I) and typ != "individual":
             typ = "vessel"
         rec = {"id": el.get("euReferenceNumber") or el.get("logicalId"), "names": names, "type": typ,
-               "program": ", ".join(sorted(set(r for r in regs if r))), "info": " | ".join(remarks)}
+               "program": ", ".join(sorted(set(r for r in regs if r))), "info": " | ".join(remarks),
+               "listed": iso_day(el.get("designationDate")) or min((p for p in pubs if p), default="")}
         recs.append(_finish(rec, blob))
         el.clear()
     return recs
@@ -434,11 +468,12 @@ def parse_uk(src):
     i_info = col("other information")
     i_nonlatin = col("name non-latin script")
     i_owner = col("current owner/operator(s)")
+    i_date = col("date designated")
     groups = {}
     for r in rows[hi + 1:]:
         if not r or i_id is None or i_id >= len(r) or not r[i_id].strip():
             continue
-        g = groups.setdefault(r[i_id].strip(), {"names": [], "type": "", "imos": [], "program": set(), "info": "", "blob": []})
+        g = groups.setdefault(r[i_id].strip(), {"names": [], "type": "", "imos": [], "program": set(), "info": "", "blob": [], "listed": ""})
         g_get = lambda i: r[i].strip() if i is not None and i < len(r) and r[i] else ""
         nm = " ".join(x for x in [g_get(i) for i in i_names[:5]] + [g_get(i_names[5])] if x)
         if nm:
@@ -455,12 +490,15 @@ def parse_uk(src):
             g["info"] = g_get(i_info)
         if g_get(i_owner):
             g["blob"].append("owner " + g_get(i_owner))
+        d = iso_day(g_get(i_date))
+        if d and (not g["listed"] or d < g["listed"]):
+            g["listed"] = d
     recs = []
     for uid, g in groups.items():
         t = g["type"]
         typ = "vessel" if "ship" in t else "individual" if "individual" in t else "entity" if "entity" in t else "unknown"
         rec = {"id": uid, "names": g["names"], "type": typ, "imos": g["imos"], "program": ", ".join(sorted(g["program"])),
-               "info": g["info"] + (" " + " ".join(g["blob"]) if g["blob"] else "")}
+               "info": g["info"] + (" " + " ".join(g["blob"]) if g["blob"] else ""), "listed": g["listed"]}
         recs.append(_finish(rec, " ".join(g["names"]) + " " + g["info"]))
     return recs
 

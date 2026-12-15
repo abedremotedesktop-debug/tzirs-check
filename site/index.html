@@ -178,7 +178,7 @@ const tag = (tone, t) => `<span class="tag ${tone}">${esc(t)}</span>`;
 function hitHtml(h, poss) {
   const imos = h.imos && h.imos.length ? " · IMO " + h.imos.join(", ") : "";
   return `<div class="hit${poss ? " poss" : ""}"><b>${esc(h.listName)}</b>: ${esc(h.matched)} ${h.subject ? "(searched: " + esc(h.subject) + (h.role ? ", " + esc(h.role) : "") + ")" : ""} · ${esc(h.strength)}${h.score < 100 ? " " + h.score + "%" : ""}
-    <small>Ref ${esc(h.id)}${h.program ? " · " + esc(h.program) : ""}${esc(imos)}${h.info ? " · " + esc(h.info) : ""}</small></div>`;
+    <small>${h.listed ? "Listed on " + esc(h.listed) : "Listing date: no date given by source"} · Ref ${esc(h.id)}${h.program ? " · " + esc(h.program) : ""}${esc(imos)}${h.info ? " · " + esc(h.info) : ""}</small></div>`;
 }
 
 function render() {
@@ -196,21 +196,22 @@ function render() {
   // sanctions
   const byList = {};
   for (const h of res.imoHits.concat(res.nameHits)) (byList[h.list] = byList[h.list] || []).push(h);
-  res.imoHits.forEach(h => red.push(`Ship IMO is listed: ${h.listName} (ref ${h.id}${h.program ? ", " + h.program : ""}).`));
-  res.nameHits.forEach(h => amber.push(`Possible ship-name match on ${h.listName}: ${h.matched} (${h.strength}${h.score < 100 ? " " + h.score + "%" : ""}). Compare IMO and details.`));
-  res.partyHits.forEach(h => (h.strength === "strong" ? red : amber).push(`${h.role} "${h.subject}" ${h.strength === "strong" ? "matches" : "may match"} ${h.listName}: ${h.matched} (${h.score}%).`));
+  const since = h => h.listed ? `listed on ${h.listed}` : "no listing date given by source";
+  res.imoHits.forEach(h => red.push(`Ship IMO is listed: ${h.listName} (${since(h)}; ref ${h.id}${h.program ? ", " + h.program : ""}).`));
+  res.nameHits.forEach(h => amber.push(`Possible ship-name match on ${h.listName}: ${h.matched} (${h.strength}${h.score < 100 ? " " + h.score + "%" : ""}; ${since(h)}). Compare IMO and details.`));
+  res.partyHits.forEach(h => (h.strength === "strong" ? red : amber).push(`${h.role} "${h.subject}" ${h.strength === "strong" ? "matches" : "may match"} ${h.listName}: ${h.matched} (${h.score}%; ${since(h)}).`));
   const failed = S.meta.lists.filter(l => !l.ok);
   failed.forEach(l => open.push(`${l.name} could not be updated: search it by hand.`));
 
   // PSC
-  const bs = (S.psc.bsmou[c.imo] || []).map(d => ({date: d.d, serious: null, source: "Black Sea MoU list " + d.m, note: d.r}));
-  const us = ((S.psc.uscg || {})[c.imo] || []).map(d => ({date: d.d, serious: null, source: "US Coast Guard", note: d.r, url: d.u}));
+  const bs = (S.psc.bsmou[c.imo] || []).map(d => ({date: d.d, rel: d.rel || "", relNote: d.rel ? "" : "not in the list (may still be detained)", serious: null, source: "Black Sea MoU list " + d.m, note: d.r}));
+  const us = ((S.psc.uscg || {})[c.imo] || []).map(d => ({date: d.d, rel: "", relNote: "no date given by source", serious: null, source: "US Coast Guard", note: d.r, url: d.u}));
   const io = (S.psc.iomou[c.imo] || []).concat((S.psc.uscgban || {})[c.imo] || []);
-  const psc = TZ.pscAssess(bs.concat(us, S.dets.map(d => ({date: d.date, serious: d.serious, source: d.src || "Entered by you"}))), today);
+  const psc = TZ.pscAssess(bs.concat(us, S.dets.map(d => ({date: d.date, serious: d.serious, source: d.src || "Entered by you", rel: "", relNote: "not entered"}))), today);
   if (psc.tone === "red") red.push(`PSC: ${psc.level} (${psc.n36} detention(s) in 36 months).`);
   if (psc.tone === "amber") amber.push(`PSC: ${psc.level} (${psc.n36} detention(s) in 36 months).`);
   psc.notes.forEach(n => amber.push("PSC: " + n));
-  io.forEach(e => (/Banned/.test(e.l) ? red : amber).push(/Banned/.test(e.l) ? `US Coast Guard: ship is banned from operating in US waters (${e.t}).` : `Indian Ocean MoU ${e.l} names this IMO.`));
+  io.forEach(e => (/Banned/.test(e.l) ? red : amber).push(/Banned/.test(e.l) ? `US Coast Guard: ship is banned from operating in US waters (${e.d ? "banned on " + e.d : "no date given by source"}; ${e.t}).` : `Indian Ocean MoU ${e.l} names this IMO.`));
   open.push("Equasis: PSC inspections and detentions in all regions, last 36 months (needs your login).");
   open.push("Equasis or GISIS: name and flag history, owner and manager.");
 
@@ -226,7 +227,7 @@ function render() {
   } else if (S.news) open.push("News search could not run from this page: use the search links in the news section.");
 
   const L = [];
-  L.push(`<section class="card"><h2>IMO ${esc(c.imo)}${name ? " · " + esc(name) : ""}</h2><p class="sub">Checked ${fmt(S.checked.toISOString())} against lists updated ${fmt(S.meta.built)}</p>
+  L.push(`<section class="card"><h2>IMO ${esc(c.imo)}${name ? " · " + esc(name) : ""}</h2><p class="sub"><b>Checked on ${fmt(S.checked.toISOString())}</b> against lists updated ${fmt(S.meta.built)}. Dates below are the dates each source gives.</p>
     <div class="verdict"><div class="big ${red.length ? "red" : "grey"}"><b>${red.length}</b>red points</div><div class="big ${amber.length ? "amber" : "grey"}"><b>${amber.length}</b>to look at</div><div class="big grey"><b>${open.length}</b>still to check yourself</div><div class="big ${psc.tone}"><b style="font-size:22px">${esc(psc.level)}</b>PSC risk level</div></div>
     ${red.length ? `<h3 style="margin-top:14px;font-size:17px">Red points</h3><ul class="pts">${red.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>` : ""}
     ${amber.length ? `<h3 style="margin-top:14px;font-size:17px">To look at</h3><ul class="pts">${amber.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>` : ""}
@@ -243,9 +244,10 @@ function render() {
 
   // sanctions
   L.push(`<section class="card"><h2>Sanctions</h2><p class="sub">Exact IMO match on every list, the names the lists give for this IMO, and your ship names (90% or closer).</p>
-    <table class="stack"><thead><tr><th>List</th><th>Result</th><th>List date</th></tr></thead><tbody>${S.meta.lists.map(l => {
+    <table class="stack"><thead><tr><th>List</th><th>Result</th><th>List updated</th></tr></thead><tbody>${S.meta.lists.map(l => {
       const hs = byList[l.key] || [], imoHit = hs.some(h => h.strength === "IMO match");
-      const r = !l.ok ? tag("grey", "Could not update") : imoHit ? tag("red", "LISTED") : hs.length ? tag("amber", "Possible name match") : tag("green", "Not listed");
+      const dates = [...new Set(hs.filter(h => h.strength === "IMO match").map(h => h.listed ? "since " + h.listed : "no date given by source"))];
+      const r = !l.ok ? tag("grey", "Could not update") : imoHit ? tag("red", "LISTED") + " <small>" + esc(dates.join("; ")) + "</small>" : hs.length ? tag("amber", "Possible name match") : tag("green", "Not listed");
       return `<tr><td>${esc(TZ.LIST_NAMES[l.key] || l.name)}</td><td>${r}</td><td class="mono">${esc(l.published || "")}${l.published ? "<br>" : ""}<small>downloaded ${fmt(l.downloaded)}</small></td></tr>`;
     }).join("")}</tbody></table>
     ${res.imoHits.map(h => hitHtml(h)).join("")}${res.nameHits.map(h => hitHtml(h, true)).join("")}
@@ -273,8 +275,8 @@ function render() {
     <tr><td>Indian Ocean MoU watch and under-performing lists</td><td>Current lists</td><td>${!ioInfo.ok && !ioOnly.length ? tag("grey", "Could not update") : ioOnly.length ? tag("amber", "Listed") : tag("green", "Not listed")}</td></tr>
     <tr><td>Detentions you entered</td><td>From Equasis or other MoUs</td><td>${S.dets.length ? S.dets.length + " entered" : "None entered"}</td></tr>
     </tbody></table>
-    ${psc.detentions.length ? `<table class="stack" style="margin-top:10px"><thead><tr><th>Date</th><th>Source</th><th>ISM / SOLAS / MARPOL</th><th>Details</th></tr></thead><tbody>${psc.detentions.map(d => `<tr><td class="mono">${esc(d.date)}</td><td>${esc(d.source)}</td><td>${d.serious === true ? "Yes" : d.serious === false ? "No" : "Not stated"}</td><td>${esc(d.note || "")}${d.url ? " " + link(d.url, "report (PDF)") : ""}</td></tr>`).join("")}</tbody></table>` : ""}
-    ${io.map(e => `<div class="hit poss"><b>${esc(e.l)}</b><small>${esc(e.t)}</small></div>`).join("")}
+    ${psc.detentions.length ? `<table class="stack" style="margin-top:10px"><thead><tr><th>Detained</th><th>Released</th><th>Source</th><th>ISM / SOLAS / MARPOL</th><th>Details</th></tr></thead><tbody>${psc.detentions.map(d => `<tr><td class="mono">${esc(d.date)}</td><td class="mono">${d.rel ? esc(d.rel) : "<small>" + esc(d.relNote || "no date given by source") + "</small>"}</td><td>${esc(d.source)}</td><td>${d.serious === true ? "Yes" : d.serious === false ? "No" : "Not stated"}</td><td>${esc(d.note || "")}${d.url ? " " + link(d.url, "report (PDF)") : ""}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${io.map(e => `<div class="hit poss"><b>${esc(e.l)}</b><small>${e.d ? "Since " + esc(e.d) + " · " : /Banned/.test(e.l) ? "No date given by source · " : ""}${esc(e.t)}</small></div>`).join("")}
     <p class="sub" style="margin-top:10px">Not searched automatically: Paris, Mediterranean, Tokyo, Abuja, Riyadh and Indian Ocean (detentions) records; the reasons are below. Equasis shows inspections from all regions in one place. Add any detention you find under More details and the PSC level updates.</p>
     <p class="links">${link("https://www.equasis.org/EquasisWeb/public/HomePage", "Equasis")}${link("https://portal.emsa.europa.eu/web/thetis/inspections", "Paris MoU (THETIS)")}${link("https://apcis.tmou.org/public/", "Tokyo MoU")}${link("https://portal.emsa.europa.eu/web/thetis-med/inspections", "Med MoU")}${link("https://cgmix.uscg.mil/PSIX/PSIXSearch.aspx", "US Coast Guard PSIX")}${link("https://parismou.org/detentions/", "Paris MoU current detentions")}${link("https://bsis.bsmou.org/public/", "Black Sea BSIS")}${link("https://www.riyadhmou.org/", "Riyadh MoU")}${link("https://iomou.org/", "Indian Ocean MoU")}${link("https://abujamou.org/", "Abuja MoU")}</p></section>`);
 

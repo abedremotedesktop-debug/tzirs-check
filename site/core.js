@@ -55,14 +55,14 @@
     return sc;
   }
 
-  /* rows: ships.json  [list, id, type, program, names, imos, info]
-           parties.json [list, id, type, program, names, info] */
+  /* rows: ships.json  [list, id, type, program, names, imos, info, listed]
+           parties.json [list, id, type, program, names, info, listed]   (listed: YYYY-MM-DD or "") */
   function buildIndex(rows, kind) {
     const recs = [], byImo = new Map(), tok = new Map(), names = [];
     for (const r of rows) {
       const rec = kind === "ships"
-        ? { list: r[0], id: r[1], type: r[2], program: r[3], names: r[4], imos: r[5] || [], info: r[6] || "" }
-        : { list: r[0], id: r[1], type: r[2], program: r[3], names: r[4], imos: [], info: r[5] || "" };
+        ? { list: r[0], id: r[1], type: r[2], program: r[3], names: r[4], imos: r[5] || [], info: r[6] || "", listed: r[7] || "" }
+        : { list: r[0], id: r[1], type: r[2], program: r[3], names: r[4], imos: [], info: r[5] || "", listed: r[6] || "" };
       const ri = recs.push(rec) - 1;
       for (const imo of rec.imos) { if (!byImo.has(imo)) byImo.set(imo, []); byImo.get(imo).push(ri); }
       for (const n of rec.names) {
@@ -97,7 +97,7 @@
     return [...best.entries()].sort((a, b) => b[1][0] - a[1][0]).slice(0, limit).map(([ri, [sc, orig]]) => {
       const r = idx.recs[ri];
       return { list: r.list, listName: LIST_NAMES[r.list] || r.list, id: r.id, type: r.type, program: r.program, imos: r.imos,
-               info: r.info, matched: orig, score: Math.round(sc), strength: sc >= STRONG ? "strong" : "possible" };
+               info: r.info, listed: r.listed, matched: orig, score: Math.round(sc), strength: sc >= STRONG ? "strong" : "possible" };
     });
   }
 
@@ -109,7 +109,7 @@
       const r = ships.recs[ri];
       seen.add(r.list + "|" + r.id);
       out.imoHits.push({ list: r.list, listName: LIST_NAMES[r.list] || r.list, id: r.id, type: r.type, program: r.program,
-                         imos: r.imos, info: r.info, matched: r.names[0], score: 100, strength: "IMO match" });
+                         imos: r.imos, info: r.info, listed: r.listed, matched: r.names[0], score: 100, strength: "IMO match" });
       for (const n of r.names) if (r.type === "v" && !/^IMO \d{7}\b/.test(n) && !out.listNames.some(x => normName(x) === normName(n))) out.listNames.push(n);
     }
     const vnames = [c.name, ...(c.formerNames || []), ...out.listNames].filter(x => x && x.trim());

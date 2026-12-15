@@ -72,11 +72,11 @@ def build_sanctions(download=True):
                         continue
                     if r["type"] == "vessel" or r["imos"]:
                         ships.append([src["key"], r["id"], TYPES.get(r["type"], "u"), r["program"][:120], names,
-                                      r["imos"], short(r["info"], 600)])
+                                      r["imos"], short(r["info"], 600), r.get("listed") or ""])
                         info["ships"] += 1
                     else:
                         parties.append([src["key"], r["id"], TYPES.get(r["type"], "u"), r["program"][:80], names,
-                                        short(r["info"], 160)])
+                                        short(r["info"], 160), r.get("listed") or ""])
             except Exception as e:  # keep going: one broken list must not stop the others
                 info["error"] = f"Could not read the list: {type(e).__name__}: {e}"
         if not info["ok"] and not info["error"]:
@@ -87,22 +87,26 @@ def build_sanctions(download=True):
 
 # ---------------------------------------------------------------- Black Sea MoU
 def bsmou_rows(txt, ym):
-    """All detention rows in one monthly list: IMO, date, the row's text."""
+    """All detention rows in one monthly list: IMO, detention date, release date (when given), the row's text.
+    Columns: IMO, name, flag, year of build, GT, type, class, ROs/company, place, date of detention,
+    date of release (blank while detained), nature of deficiencies."""
     out = []
-    for m in IMO7.finditer(txt):
+    hits = [m for m in IMO7.finditer(txt) if T.imo_valid(m.group(1))]
+    for k, m in enumerate(hits):
         imo = m.group(1)
-        if not T.imo_valid(imo):
-            continue
-        win = txt[m.end(): m.end() + 250]
-        dm = DATE_RX.search(win)
+        end = hits[k + 1].start() if k + 1 < len(hits) else len(txt)
+        block = txt[m.start(): end]
+        dm = DATE_RX.search(block, 0, 400)
         if not dm:
             continue
         date = T._date(dm.group(0))
-        pre = txt[max(0, m.start() - 160): m.start()]
-        prev = list(DATE_RX.finditer(pre))
-        pre = pre[prev[-1].end():] if prev else pre[-60:]
-        row = re.sub(r"\s+", " ", pre + txt[m.start(): m.end() + dm.end()]).strip()
-        out.append((imo, {"d": date or f"{ym[:4]}-{ym[4:]}", "m": f"{ym[:4]}-{ym[4:]}", "r": short(row, 180)}))
+        rel = re.match(r"\s*(\d{2}\.\d{2}\.\d{4})\b", block[dm.end():])
+        head = re.sub(r"\s+", " ", block[len(imo): dm.start()]).strip()
+        defs = re.sub(r"\s+", " ", block[dm.end() + (rel.end() if rel else 0):]).strip()
+        row = {"d": date or f"{ym[:4]}-{ym[4:]}", "m": f"{ym[:4]}-{ym[4:]}", "r": short(head + (". Deficiencies: " + defs if defs else ""), 240)}
+        if rel:
+            row["rel"] = T._date(rel.group(1))
+        out.append((imo, row))
     return out
 
 
@@ -128,8 +132,11 @@ def build_bsmou(today, download=True):
         info["months"].append(f"{ym[:4]}-{ym[4:]}")
         for imo, row in bsmou_rows(txt, ym):
             lst = by_imo.setdefault(imo, [])
-            if not any(x["d"] == row["d"] for x in lst):
+            same = next((x for x in lst if x["d"] == row["d"]), None)
+            if same is None:
                 lst.append(row)
+            elif row.get("rel") and not same.get("rel"):
+                same["rel"] = row["rel"]
     info["ok"] = len(info["months"]) >= 30
     info["ships"] = len(by_imo)
     info["detentions"] = sum(len(v) for v in by_imo.values())
@@ -312,7 +319,8 @@ def build_uscg(today, download=True):
             c = _cells(tr)
             if len(c) >= 3 and re.fullmatch(r"\d{7}", c[0]) and T.imo_valid(c[0]):
                 banned.setdefault(c[0], []).append({"l": "Banned from operating in US waters (USCG)",
-                                                    "t": short(" | ".join(x for x in c[1:] if x), 240)})
+                                                    "t": short(" | ".join(x for x in c[1:] if x), 240),
+                                                    "d": T.iso_day(c[4], dayfirst=False) if len(c) > 4 else ""})
         info["banned"] = len(banned)
     except Exception as e:
         errs.append(f"banned ships page: {type(e).__name__}: {e}")

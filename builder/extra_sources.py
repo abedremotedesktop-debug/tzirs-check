@@ -192,7 +192,7 @@ def parse_ca(src):
         typ = "vessel" if imos or f.get("ShipIMONumber") else ("individual" if person else "entity")
         info = " | ".join(f"{k}: {v}" for k, v in f.items() if v and k not in ("LastName", "GivenName", "EntityOrShip"))
         rec = {"id": f"CA-{f.get('Schedule', '')}-{f.get('Item', i)}", "names": names, "type": typ, "imos": imos,
-               "program": "Canada SEMA " + f.get("Country", ""), "info": info}
+               "program": "Canada SEMA " + f.get("Country", ""), "info": info, "listed": T.iso_day(f.get("DateOfListing"))}
         recs.append(T._finish(rec, ""))
     _enough("CA", recs)
     return recs
@@ -224,12 +224,14 @@ def parse_au(src):
             continue
         root = re.match(r"\d+", ref).group(0) if re.match(r"\d+", ref) else ref
         rec = groups.setdefault(root, {"id": "AU-" + root, "names": [], "type": "unknown", "imos": [],
-                                       "program": "Australia " + g("Committees"), "info": []})
+                                       "program": "Australia " + g("Committees"), "info": [], "listed": ""})
         rec["names"].append(g("Name of Individual or Entity"))
         t = g("Type").lower()
         if t in ("individual", "entity", "vessel"):
             rec["type"] = t
         rec["imos"] += _imo(g("IMO Number"))
+        if g("Control Date") and (not rec["listed"] or T.iso_day(g("Control Date")) < rec["listed"]):
+            rec["listed"] = T.iso_day(g("Control Date"))
         if g("Name Type") == "Primary Name":
             rec["info"] = [x for x in (g("Additional Information"), g("Listing Information"), "Listed " + g("Control Date") if g("Control Date") else "",
                                        g("Instrument of Designation"), g("Maritime Restriction") and "Maritime restriction: " + g("Maritime Restriction")) if x]
@@ -253,7 +255,7 @@ def parse_nz(src):
         if g("Record Deleted Flag").lower() in ("yes", "y", "true"):
             continue
         rec = {"id": "NZ-" + g("Unique Identifier"), "names": [g("Name of Ship as of Date of Sanction")] + re.split(r"\s*[;,/]\s*", g("Alias/Alternate Names")),
-               "type": "vessel", "imos": _imo(g("IMO Number")), "program": "New Zealand Russia Sanctions",
+               "type": "vessel", "imos": _imo(g("IMO Number")), "program": "New Zealand Russia Sanctions", "listed": T.iso_day(g("Date of Sanction")),
                "info": " | ".join(x for x in (f"Sanctioned {g('Date of Sanction')}", g("Sanction Status"), g("Ship Ban") and "Ship ban: " + g("Ship Ban"),
                                                g("Service Prohibition") and "Service prohibition: " + g("Service Prohibition")) if x)}
         recs.append(T._finish(rec, ""))
@@ -268,7 +270,7 @@ def parse_nz(src):
             continue
         name = " ".join(x for x in (g("First name"), g("Middle name(s)"), g("Last name")) if x)
         rec = {"id": "NZ-" + uid, "names": [name] + re.split(r"\s*[;]\s*", g("Alias/Alternate Spellings")),
-               "type": "individual" if kind == "Individual" else "entity", "imos": [], "program": "New Zealand Russia Sanctions",
+               "type": "individual" if kind == "Individual" else "entity", "imos": [], "program": "New Zealand Russia Sanctions", "listed": T.iso_day(g("Date of Sanction")),
                "info": " | ".join(x for x in (g("Title"), g("Address"), f"Sanctioned {g('Date of Sanction')}" if g("Date of Sanction") else "") if x)}
         recs.append(T._finish(rec, ""))
     _enough("NZ", recs)
@@ -286,7 +288,8 @@ def parse_jp(src):
         if imos:
             recs.append(T._finish({"id": "JP-SHIP-" + (r.get("番号") or str(i)), "names": [f"IMO {imos[0]} (the list gives no ship name)"],
                                    "type": "vessel", "imos": imos, "program": "Japan: ships banned from entering Japanese ports",
-                                   "info": f"Notified {r.get('告示日付', '')}, notice no. {r.get('告示番号', '')}"}, ""))
+                                   "info": f"Notified {r.get('告示日付', '')}, notice no. {r.get('告示番号', '')}",
+                                   "listed": T.iso_day(r.get("告示日付"))}, ""))
     for i, r in enumerate(_csv(T.cache_path(src["key"], "main"))):
         names = [r.get("氏名（英語）", "")] + re.split(r"\s*[;；/]\s*", r.get("別名・別称（英語）", "") + ";" + r.get("旧称（英語）", ""))
         names = [n for n in names if re.search(r"[A-Za-z]", n or "")] or [r.get("氏名（日本語）", "")]
@@ -295,7 +298,8 @@ def parse_jp(src):
         rec = {"id": "JP-" + (r.get("番号") or str(i)), "names": names,
                "type": "individual" if kind == "個人" else "entity" if kind == "団体" else "unknown", "imos": [],
                "program": "Japan asset freeze" + (" (UN ref " + r["国連参照番号"] + ")" if r.get("国連参照番号") else ""),
-               "info": " | ".join(x for x in (re.sub(r"[^\x00-\x7f]+", " ", other).strip(), r.get("リスト掲載日") and "Listed " + r["リスト掲載日"]) if x)}
+               "info": " | ".join(x for x in (re.sub(r"[^\x00-\x7f]+", " ", other).strip(), r.get("リスト掲載日") and "Listed " + r["リスト掲載日"]) if x),
+               "listed": T.iso_day(r.get("告示日付") or r.get("リスト掲載日"))}
         recs.append(T._finish(rec, other))
     _enough("JP", recs)
     return recs
@@ -322,7 +326,8 @@ def parse_un1718(src):
             "Designated " + _txt(r.get("date_of_designation")) if r.get("date_of_designation") else "",
             "Owner: " + _txt(r.get("designated_owner")) if _txt(r.get("designated_owner")) else "") if x)
         recs.append(T._finish({"id": "UN1718-" + _txt(r.get("#")), "names": names or [f"IMO {imos[0]}"], "type": "vessel", "imos": imos,
-                               "program": "UN 1718 (DPRK) designated vessel", "info": info}, ""))
+                               "program": "UN 1718 (DPRK) designated vessel", "info": info,
+                               "listed": T.iso_day(r.get("date_of_designation"))}, ""))
     _enough("UN_1718", recs)
     return recs
 
@@ -390,6 +395,7 @@ def parse_ch(src):
             continue
         mods = [m for m in el if T._local(m.tag) == "modification"]
         mods.sort(key=lambda m: m.get("effective-date") or m.get("enactment-date") or "")
+        listed = [m.get("effective-date") or m.get("publication-date") or "" for m in mods if m.get("modification-type") == "listed"]
         if mods and mods[-1].get("modification-type") == "de-listed":
             root.remove(el)
             continue
@@ -410,7 +416,7 @@ def parse_ch(src):
             ssid = next((_txt(x.text) for x in el if T._local(x.tag) == "sanctions-set-id"), "")
             rec = {"id": "CH-" + (el.get("ssid") or str(len(recs))), "names": _ch_names(body), "type": kind,
                    "imos": [i for i in imos if T.imo_valid(i)], "program": "Switzerland: " + programs.get(ssid, ssid),
-                   "info": blob}
+                   "info": blob, "listed": T.iso_day(listed[-1]) if listed else ""}
             recs.append(T._finish(rec, ""))
         root.remove(el)
     _enough("CH", recs)

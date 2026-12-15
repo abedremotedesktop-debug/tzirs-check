@@ -38,10 +38,11 @@ def fake_http(url, data=None, headers=None, timeout=60):
         ym = url.rsplit("/", 1)[1][:6]
         if ym == months[0]:
             raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
-        rows = ["# Ship Name IMO No Ship Type Flag Date Of Detention", "1 SOME OTHER SHIP 9074729 Bulk carrier Panama 03.%s.%s" % (ym[4:], ym[:4])]
+        rows = ["IMO No. Ship Name Ship Flag Year of build Date of detention Date Of Release Nature of deficiencies",
+                "9074729 SOME OTHER SHIP Panama 1995-02-01 Bulk carrier 03.%s.%s 05.%s.%s 15150 - ISM" % (ym[4:], ym[:4], ym[4:], ym[:4])]
         for d in (d_recent, d_old):
             if d.strftime("%Y%m") == ym:
-                rows.append(f"2 BLUE WAVE {V4} General cargo Togo {d.strftime('%d.%m.%Y')}")
+                rows.append(f"{V4} BLUE WAVE Togo 1990-01-01 General cargo Poti; Georgia {d.strftime('%d.%m.%Y')} 7106 - Fire safety")
         return F.mkpdf(rows), 200
     if "watchlist" in url:
         return (f"<html><body><table><tr><td>1</td><td>NORTH STAR</td><td>{V4}</td><td>Detained twice</td></tr>"
@@ -83,7 +84,9 @@ assert any("KAPITAN SHIPPING LTD" in r[4] for r in parties)
 bs = meta["psc"][0]
 assert bs["ok"] and len(bs["months"]) == 36 and bs["missing"] == [months[0]], (bs["months"][:3], bs["missing"])
 assert [d["d"] for d in psc["bsmou"][V4]] == [d_old.isoformat(), d_recent.isoformat()], psc["bsmou"][V4]
-assert "BLUE WAVE" in psc["bsmou"][V4][0]["r"]
+assert "BLUE WAVE" in psc["bsmou"][V4][0]["r"] and "Fire safety" in psc["bsmou"][V4][0]["r"] and "rel" not in psc["bsmou"][V4][0]
+assert psc["bsmou"]["9074729"][0]["rel"] == psc["bsmou"]["9074729"][0]["d"][:8] + "05", psc["bsmou"]["9074729"][0]
+assert any(r[0] == "UN_1718" and r[7] for r in ships) and any(r[0] == "CA" and r[7] for r in ships)
 assert psc["iomou"][V4][0]["l"] == "Watch list / alert" and "9074729" in psc["iomou"]
 assert meta["psc"][1]["ok"]
 lists = {l["key"]: l for l in meta["lists"]}
