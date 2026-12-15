@@ -87,6 +87,7 @@ assert [d["d"] for d in psc["bsmou"][V4]] == [d_old.isoformat(), d_recent.isofor
 assert "BLUE WAVE" in psc["bsmou"][V4][0]["r"] and "Fire safety" in psc["bsmou"][V4][0]["r"] and "rel" not in psc["bsmou"][V4][0]
 assert psc["bsmou"]["9074729"][0]["rel"] == psc["bsmou"]["9074729"][0]["d"][:8] + "05", psc["bsmou"]["9074729"][0]
 assert any(r[0] == "UN_1718" and r[7] for r in ships) and any(r[0] == "CA" and r[7] for r in ships)
+assert any(r[0] == "EU_VESSELS" and r[7] == "2025-05-20" for r in ships)
 assert psc["iomou"][V4][0]["l"] == "Watch list / alert" and "9074729" in psc["iomou"]
 assert meta["psc"][1]["ok"]
 lists = {l["key"]: l for l in meta["lists"]}

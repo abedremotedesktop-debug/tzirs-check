@@ -505,16 +505,20 @@ def parse_uk(src):
 
 def parse_dma(src):
     txt = _read_text(cache_path(src["key"], "main"))
-    recs = []
+    recs, i_date = [], None
     for i, tr in enumerate(re.findall(r"<tr[^>]*>(.*?)</tr>", txt, re.S | re.I)):
         cells = [html.unescape(re.sub(r"<[^>]+>", " ", c)).strip() for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S | re.I)]
         cells = [re.sub(r"\s+", " ", c) for c in cells]
+        if re.search(r"<th", tr, re.I):
+            i_date = next((k for k, c in enumerate(cells) if "date" in c.lower()), None)
+            continue
         imo = next((re.search(r"\b\d{7}\b", c).group(0) for c in cells if re.fullmatch(r"\D{0,6}\d{7}\D{0,3}", c or "")), None)
         if not imo:
             continue
         name = next((c for c in cells if re.search(r"[A-Za-z]{2}", c or "") and not re.search(r"\d{7}", c)), "")
         rec = {"id": f"DMA-{i}", "names": [name], "type": "vessel", "imos": [imo], "program": "EU",
-               "info": " | ".join(cells)}
+               "info": " | ".join(cells), "listed": next((iso_day(c) for c in cells if re.fullmatch(r"\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2}", c)), "")
+               if i_date is not None else ""}
         recs.append(_finish(rec, ""))
     if not recs:
         raise RuntimeError("EU vessel table: no rows with IMO numbers found (page layout may have changed)")
