@@ -1,4 +1,4 @@
-"""Build the data files the TZIRS vessel check web page reads.
+"""Build the data files the vessel check web page reads.
 
 Run daily by GitHub Actions (.github/workflows/update.yml):
     python builder/build_index.py site/data
@@ -30,7 +30,7 @@ import extra_sources as X  # noqa: E402  (Canada, Australia, Switzerland, New Ze
 
 X.register()
 
-T.UA = "TZIRS-DD-Web/4.1 (vessel due diligence index; daily build)"
+T.UA = "Vessel-Check-Web/4.2 (vessel screening index; daily build)"
 TYPES = {"vessel": "v", "entity": "e", "individual": "i", "aircraft": "a", "unknown": "u"}
 DATE_RX = re.compile(r"\b(\d{2})\.(\d{2})\.(\d{4})\b")
 IMO7 = re.compile(r"(?<!\d)(\d{7})(?!\d)")
@@ -345,7 +345,7 @@ def main(out_dir, download=True, today=None):
     write(os.path.join(out_dir, "ships.json"), {"built": built, "rows": ships})
     write(os.path.join(out_dir, "parties.json"), {"built": built, "rows": parties})
     write(os.path.join(out_dir, "psc.json"), {"built": built, "bsmou": bs, "iomou": io, "uscg": us, "uscgban": usban})
-    write(os.path.join(out_dir, "meta.json"), {"built": built, "version": "4.1", "lists": lists, "psc": [bs_info, io_info, us_info]})
+    write(os.path.join(out_dir, "meta.json"), {"built": built, "version": "4.2", "lists": lists, "psc": [bs_info, io_info, us_info]})
     ok = sum(1 for x in lists if x["ok"])
     print(f"Built {built}: {ok}/{len(lists)} sanctions lists, {len(ships)} ship records, {len(parties)} other records; "
           f"Black Sea MoU {len(bs_info['months'])} months, {bs_info.get('detentions', 0)} detentions; "

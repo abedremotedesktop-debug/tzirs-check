@@ -1,4 +1,4 @@
-/* TZIRS vessel check: matching and TZIRS rules. Runs in the browser; also loaded by tests/test_core.js in Node. */
+/* Vessel check: matching and risk rules. Runs in the browser; also loaded by tests/test_core.js in Node. */
 (function (root) {
   "use strict";
   const LEGAL = new Set(("LTD LIMITED LLC INC INCORPORATED CORP CORPORATION CO COMPANY SA AS AG GMBH BV NV PLC PTE PVT FZE FZCO FZC FZ " +
@@ -157,14 +157,14 @@
     const d36 = within(36), d12 = within(12), d6 = within(6);
     const serious = d36.filter(d => d.serious === true), unknown = d36.filter(d => d.serious == null);
     let level, tone, action;
-    if (serious.length) { level = "RED - Critical"; tone = "red"; action = "Escalate immediately regardless of total count. Do not proceed without TZIRS Compliance clearance."; }
-    else if (d36.length >= 3) { level = "RED - Unacceptable"; tone = "red"; action = "Escalate to TZIRS Compliance. Registration subject to senior approval. Rejection likely."; }
-    else if (d12.length >= 1) { level = "AMBER - High"; tone = "amber"; action = "Seek written commitment from owner on corrective actions before proceeding. Consider conditional registration."; }
+    if (serious.length) { level = "RED - Critical"; tone = "red"; action = "Escalate immediately regardless of total count. Do not proceed without compliance clearance."; }
+    else if (d36.length >= 3) { level = "RED - Unacceptable"; tone = "red"; action = "Escalate for compliance review. Senior approval needed; rejection likely."; }
+    else if (d12.length >= 1) { level = "AMBER - High"; tone = "amber"; action = "Seek written commitment from owner on corrective actions before proceeding. Consider conditional acceptance."; }
     else if (d36.length >= 1) { level = "AMBER - Elevated"; tone = "amber"; action = "Proceed with caution. Request explanation from owner/manager. Flag for enhanced monitoring."; }
-    else { level = "GREEN - Low Risk"; tone = "green"; action = "Proceed with registration. Standard monitoring."; }
+    else { level = "GREEN - Low Risk"; tone = "green"; action = "Proceed. Standard monitoring."; }
     const notes = [];
-    if (d36.length === 3) notes.push("The policy table puts 3 detentions in both AMBER (1-3) and RED (3+); this tool applies RED.");
-    if (d6.length) notes.push(d6.length + " detention(s) in the last 6 months: flag and discuss with TZIRS before submission, whatever the total.");
+    if (d36.length === 3) notes.push("3 detentions sits on the line between AMBER (1-3) and RED (3+); this tool applies RED.");
+    if (d6.length) notes.push(d6.length + " detention(s) in the last 6 months: needs a closer review before proceeding, whatever the total.");
     if (unknown.length) notes.push(unknown.length + " detention(s) not marked as ISM, SOLAS or MARPOL related or not: read the grounds (USCG report, Equasis) to decide.");
     return { n36: d36.length, n12: d12.length, n6: d6.length, serious: serious.length, unknown: unknown.length, level, tone, action, notes,
              detentions: list.sort((a, b) => b._t - a._t).map(d => { const x = Object.assign({}, d); delete x._t; return x; }) };
@@ -175,7 +175,7 @@
     const y = parseInt(String(year || "").slice(0, 4), 10);
     if (!y || y < 1900) return { age: null, tone: "grey", level: "Not known", note: "Year built not known: enter it from Equasis or the ship's papers." };
     const age = today.getUTCFullYear() - y, tanker = /tanker/i.test(shipType || "");
-    if (age > 30) return { age, tone: "red", level: "RED", note: age + " years old (built " + y + "): over 30, must be discussed with TZIRS before submission." };
+    if (age > 30) return { age, tone: "red", level: "RED", note: age + " years old (built " + y + "): over 30, needs senior review before proceeding." };
     if (age > 25) return { age, tone: "amber", level: "AMBER", note: age + " years old (built " + y + "): over 25, additional assessment required" + (tanker ? " (tanker: pay particular attention)." : ".") };
     return { age, tone: "green", level: "GREEN", note: age + " years old (built " + y + ")." };
   }

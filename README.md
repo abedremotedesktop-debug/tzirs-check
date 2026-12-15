@@ -1,13 +1,13 @@
-# TZIRS vessel check (web version 4.1)
+# Vessel check (web version 4.2)
 
-A free website for the TZIRS agent due diligence checks. Open it on a phone or any computer, type an IMO number and the result shows at once. Save it as a PDF with the **Save as PDF** button.
+A free website for vessel sanctions and port state control screening. Open it on a phone or any computer, type an IMO number and the result shows at once. Save it as a PDF with the **Save as PDF** button.
 
 ## What it checks by itself
 
-- **Sanctions (C1 to C7):** UN, UN 1718 Committee DPRK ships, EU, OFAC SDN and non-SDN (USA), UK FCDO list, the EU ship designations table, Canada (SEMA), Australia (DFAT), Switzerland (SECO), New Zealand (MFAT Russia register), Japan (MOF asset freeze list and ships banned from Japanese ports), and Ukraine's GUR War & Sanctions ship database (facts only, credited to the Defence Intelligence of Ukraine, with a link to each ship's page). Exact IMO match on every list, then the names the lists give for that IMO, your ship names and the owner, manager, operator and beneficial owners you type in.
-- **Port state control (D):** US Coast Guard detentions (yearly reports for the last 3 years and this year's list, with the grounds) and its banned ships list, Black Sea MoU monthly detention lists for the last 36 months, Indian Ocean MoU watch list and under-performing ships list. The TZIRS PSC level (green, amber, red) is worked out from these and from any detention you add from Equasis.
+- **Sanctions:** UN, UN 1718 Committee DPRK ships, EU, OFAC SDN and non-SDN (USA), UK FCDO list, the EU ship designations table, Canada (SEMA), Australia (DFAT), Switzerland (SECO), New Zealand (MFAT Russia register), Japan (MOF asset freeze list and ships banned from Japanese ports), and Ukraine's GUR War & Sanctions ship database (facts only, credited to the Defence Intelligence of Ukraine, with a link to each ship's page). Exact IMO match on every list, then the names the lists give for that IMO, your ship names and the owner, manager, operator and beneficial owners you type in.
+- **Port state control:** US Coast Guard detentions (yearly reports for the last 3 years and this year's list, with the grounds) and its banned ships list, Black Sea MoU monthly detention lists for the last 36 months, Indian Ocean MoU watch list and under-performing ships list. The TZIRS PSC level (green, amber, red) is worked out from these and from any detention you add from Equasis.
 - **Age:** over 25 amber, over 30 red.
-- **News (C6, C7, E1):** world news of the last 3 months from the GDELT Project, plus ready Google searches.
+- **News:** world news of the last 3 months from the GDELT Project, plus ready Google searches.
 - **Ship facts** from Wikidata, where it has the ship.
 
 The site downloads all lists once a day (04:15 UTC) and builds a small index, so each check takes about a second. The date of every list is shown on the result.
@@ -59,4 +59,4 @@ From then on the lists update every day by themselves. If a list fails one day, 
 - `.github/workflows/update.yml`: runs the builder every day and publishes the site.
 - `tests/`: `python tests/test_build.py` builds from made-up test lists and runs `tests/test_core.js` (needs Node).
 
-This tool helps with the TZIRS agent checks; it does not replace them, and the agent signs the declaration. News data: The GDELT Project. Ship data: Wikidata (CC0).
+This tool is a screening aid; it does not replace your own due diligence. News data: The GDELT Project. Ship data: Wikidata (CC0).

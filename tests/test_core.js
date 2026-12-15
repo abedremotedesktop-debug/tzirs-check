@@ -1,4 +1,4 @@
-// Checks the page's matching and TZIRS rules on the test data built by tests/test_build.py.
+// Checks the page's matching and risk rules on the test data built by tests/test_build.py.
 const fs = require("fs"), path = require("path"), assert = require("assert");
 require(path.join(__dirname, "..", "site", "core.js"));
 const TZ = globalThis.TZ;
