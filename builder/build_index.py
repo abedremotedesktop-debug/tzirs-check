@@ -74,6 +74,7 @@ def build_sanctions(download=True):
                         ships.append([src["key"], r["id"], TYPES.get(r["type"], "u"), r["program"][:120], names,
                                       r["imos"], short(r["info"], 600), r.get("listed") or ""])
                         info["ships"] += 1
+                        info["dated"] = info.get("dated", 0) + (1 if r.get("listed") else 0)
                     else:
                         parties.append([src["key"], r["id"], TYPES.get(r["type"], "u"), r["program"][:80], names,
                                         short(r["info"], 160), r.get("listed") or ""])
@@ -360,7 +361,7 @@ def main(out_dir, download=True, today=None):
           f"IOMOU {io_info.get('ships', 0)} ships; USCG {us_info.get('detentions', 0)} detentions ({', '.join(us_info['years'])}), "
           f"{us_info.get('banned', 0)} banned ships")
     for x in lists:
-        print(f"  {x['key']}: {'ok' if x['ok'] else 'NOT OK'}, {x['records']} records, {x['ships']} ships, list date {x['published']}")
+        print(f"  {x['key']}: {'ok' if x['ok'] else 'NOT OK'}, {x['records']} records, {x['ships']} ships ({x.get('dated', 0)} with a listing date), list date {x['published']}")
     for x in lists + [bs_info, io_info, us_info]:
         if x.get("error"):
             print(f"  WARNING {x['key']}: {x['error']}")
