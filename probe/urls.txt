@@ -1,0 +1,17 @@
+https://www.international.gc.ca/world-monde/assets/office_docs/international_relations-relations_internationales/sanctions/sema-lmes.xml
+https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list
+https://www.dfat.gov.au/sites/default/files/Australian_Sanctions_Consolidated_List.xlsx
+https://www.sesam.search.admin.ch/sesam-search-web/pages/downloadXmlGesamtliste.xhtml?lang=en&action=downloadXmlGesamtlisteAction
+https://www.mfat.govt.nz/assets/Countries-and-Regions/Europe/Ukraine/Russia-Sanctions-Register.xlsx
+https://www.mof.go.jp/policy/international_policy/gaitame_kawase/gaitame/economic_sanctions/list.html
+https://docs.google.com/spreadsheets/d/e/2PACX-1vTRPL95PD7IXkZZ0XOiwlPvTawFD6k-LAHCmOYLdkqYn01QBsBan8QlDhF56gKKAiMicg7RPZnRe2Xb/pub?output=csv
+https://main.un.org/securitycouncil/en/sanctions/1718/materials/1718-Designated-Vessels-List
+https://gels-avoirs.dgtresor.gouv.fr/ApiPublic/api/v1/publication/derniere-publication-fichier-json
+https://api-drs.nsdc.gov.ua/
+https://drs.nsdc.gov.ua/
+https://war-sanctions.gur.gov.ua/en/transport/ships?page=1&per-page=12
+https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Inspections-Compliance-CG-5PC-/Commercial-Vessel-Compliance/Foreign-Offshore-Compliance-Division/Port-State-Control/Detentions
+https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Inspections-Compliance-CG-5PC-/Commercial-Vessel-Compliance/Foreign-Offshore-Compliance-Division/Port-State-Control/BannedVessels
+https://riyadhmou.org/home_boxes/detention-list/
+https://portal.emsa.europa.eu/web/thetis-med/current-detentions
+https://www.medmou.org/
