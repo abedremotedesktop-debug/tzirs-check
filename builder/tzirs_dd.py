@@ -272,7 +272,7 @@ def list_published(src, lastmod=None):
             head = f.read(200000).decode("utf-8", "replace")
     except Exception:
         head = ""
-    pats = [r'dateGenerated="([^"]+)"', r'generationDate="([^"]+)"', r"Report Date:?\s*([0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{2,4})",
+    pats = [r'dateGenerated="([^"]+)"', r'<swiss-sanctions-list[^>]*\bdate="([^"]+)"', r'generationDate="([^"]+)"', r"Report Date:?\s*([0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{2,4})",
             r"(?:Last updated|Updated|Opdateret)[^0-9]{0,30}(\d{1,2}[./ ]\s*(?:\d{1,2}|[A-Za-z]+)[./ ]\s*\d{4})"]
     for p in pats:
         m = re.search(p, head, re.I)
