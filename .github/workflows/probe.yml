@@ -4,7 +4,7 @@ on:
     branches: [probe]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -13,4 +13,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python probe/probe.py
+      - run: python probe/fetch.py
+      - name: Save samples to a branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan samples
+          git rm -rf --cached . >/dev/null
+          git add -f samples
+          git commit -qm "source samples"
+          git push -f origin samples
