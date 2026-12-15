@@ -83,7 +83,7 @@ footer{color:var(--soft);font-size:13px;max-width:980px;margin:0 auto;padding:0 
 </form>
 <div id="out"></div>
 </main>
-<footer><p>Sanctions lists: UN, EU, OFAC (USA), UK FCDO, EU ship designations (Danish Maritime Authority table). PSC: Black Sea MoU monthly detention lists, Indian Ocean MoU lists. Lists are downloaded once a day by the site itself. News search by the GDELT Project. Ship data from Wikidata (CC0). This page helps with the TZIRS agent checks; it does not replace them, and the agent signs the declaration.</p></footer>
+<footer><p>Sanctions lists: UN (and UN 1718 DPRK ships), EU, OFAC (USA), UK FCDO, EU ship designations (Danish Maritime Authority table), Canada, Australia, Switzerland, New Zealand, Japan, and Ukraine's GUR War &amp; Sanctions ship database (credit: Defence Intelligence of Ukraine). PSC: US Coast Guard detention reports and banned ships, Black Sea MoU monthly detention lists, Indian Ocean MoU lists. Lists are downloaded once a day by the site itself. News search by the GDELT Project. Ship data from Wikidata (CC0). This page helps with the TZIRS agent checks; it does not replace them, and the agent signs the declaration.</p></footer>
 <script src="core.js"></script>
 <script>
 {
@@ -201,12 +201,13 @@ function render() {
 
   // PSC
   const bs = (S.psc.bsmou[c.imo] || []).map(d => ({date: d.d, serious: null, source: "Black Sea MoU list " + d.m, note: d.r}));
-  const io = S.psc.iomou[c.imo] || [];
-  const psc = TZ.pscAssess(bs.concat(S.dets.map(d => ({date: d.date, serious: d.serious, source: d.src || "Entered by you"}))), today);
+  const us = ((S.psc.uscg || {})[c.imo] || []).map(d => ({date: d.d, serious: null, source: "US Coast Guard", note: d.r, url: d.u}));
+  const io = (S.psc.iomou[c.imo] || []).concat((S.psc.uscgban || {})[c.imo] || []);
+  const psc = TZ.pscAssess(bs.concat(us, S.dets.map(d => ({date: d.date, serious: d.serious, source: d.src || "Entered by you"}))), today);
   if (psc.tone === "red") red.push(`PSC: ${psc.level} (${psc.n36} detention(s) in 36 months).`);
   if (psc.tone === "amber") amber.push(`PSC: ${psc.level} (${psc.n36} detention(s) in 36 months).`);
   psc.notes.forEach(n => amber.push("PSC: " + n));
-  io.forEach(e => amber.push(`Indian Ocean MoU ${e.l} names this IMO.`));
+  io.forEach(e => (/Banned/.test(e.l) ? red : amber).push(/Banned/.test(e.l) ? `US Coast Guard: ship is banned from operating in US waters (${e.t}).` : `Indian Ocean MoU ${e.l} names this IMO.`));
   open.push("Equasis: PSC inspections and detentions in all regions, last 36 months (needs your login).");
   open.push("Equasis or GISIS: name and flag history, owner and manager.");
 
@@ -238,14 +239,14 @@ function render() {
     </tbody></table><p class="links">${link("https://www.equasis.org/EquasisWeb/public/HomePage", "Equasis")}${link("https://gisis.imo.org/Public/SHIPS/Default.aspx", "IMO GISIS")}${link("https://www.balticshipping.com/vessel/imo/" + c.imo, "BalticShipping")}${link("https://www.vesselfinder.com/vessels/details/" + c.imo, "VesselFinder")}${link("https://www.marinetraffic.com/en/ais/details/ships/imo:" + c.imo, "MarineTraffic")}</p></section>`);
 
   // sanctions
-  L.push(`<section class="card"><h2>Sanctions (C1 to C5)</h2><p class="sub">Exact IMO match on every list, the names the lists give for this IMO, and your ship names (90% or closer).</p>
+  L.push(`<section class="card"><h2>Sanctions (C1 to C7)</h2><p class="sub">Exact IMO match on every list, the names the lists give for this IMO, and your ship names (90% or closer).</p>
     <table class="stack"><thead><tr><th>List</th><th>Result</th><th>List date</th></tr></thead><tbody>${S.meta.lists.map(l => {
       const hs = byList[l.key] || [], imoHit = hs.some(h => h.strength === "IMO match");
       const r = !l.ok ? tag("grey", "Could not update") : imoHit ? tag("red", "LISTED") : hs.length ? tag("amber", "Possible name match") : tag("green", "Not listed");
       return `<tr><td>${esc(TZ.LIST_NAMES[l.key] || l.name)} (${esc(l.ref)})</td><td>${r}</td><td class="mono">${esc(l.published || "")}${l.published ? "<br>" : ""}<small>downloaded ${fmt(l.downloaded)}</small></td></tr>`;
     }).join("")}</tbody></table>
     ${res.imoHits.map(h => hitHtml(h)).join("")}${res.nameHits.map(h => hitHtml(h, true)).join("")}
-    <p class="links">${link("https://sanctionssearch.ofac.treas.gov/", "OFAC search")}${link("https://search-uk-sanctions-list.service.gov.uk/", "UK search")}${link("https://www.sanctionsmap.eu/", "EU sanctions map")}${link("https://scsanctions.un.org/search/", "UN search")}</p></section>`);
+    <p class="links">${link("https://sanctionssearch.ofac.treas.gov/", "OFAC search")}${link("https://search-uk-sanctions-list.service.gov.uk/", "UK search")}${link("https://www.sanctionsmap.eu/", "EU sanctions map")}${link("https://scsanctions.un.org/search/", "UN search")}${link("https://war-sanctions.gur.gov.ua/en/transport/ships", "Ukraine GUR ships")}${link("https://drs.nsdc.gov.ua/", "Ukraine NSDC register")}</p></section>`);
 
   // parties
   L.push(`<section class="card"><h2>Owner, manager and other parties (B, C)</h2>${!c.parties.length ? `<p class="sub">No names entered. Open More details above to add the owner, manager, operator and beneficial owners.</p>` :
@@ -256,20 +257,23 @@ function render() {
     }).join("")}</tbody></table>${res.partyHits.map(h => hitHtml(h, h.strength !== "strong")).join("")}`}</section>`);
 
   // PSC
-  const bsInfo = S.meta.psc.find(p => p.key === "BSMOU") || {}, ioInfo = S.meta.psc.find(p => p.key === "IOMOU") || {};
+  const bsInfo = S.meta.psc.find(p => p.key === "BSMOU") || {}, ioInfo = S.meta.psc.find(p => p.key === "IOMOU") || {}, usInfo = S.meta.psc.find(p => p.key === "USCG") || {};
+  const usBan = io.filter(e => /Banned/.test(e.l)), ioOnly = io.filter(e => !/Banned/.test(e.l));
   const months = bsInfo.months || [];
   L.push(`<section class="card"><h2>Port state control, last 36 months (D)</h2>
     <div class="verdict"><div class="big ${psc.tone}"><b style="font-size:22px">${esc(psc.level)}</b>${esc(psc.action)}</div><div class="big grey"><b>${psc.n36}</b>detentions in 36 months (${psc.n12} in 12, ${psc.n6} in 6)</div></div>
     ${psc.notes.length ? `<ul class="pts">${psc.notes.map(n => "<li>" + esc(n) + "</li>").join("")}</ul>` : ""}
     <table class="stack" style="margin-top:10px"><thead><tr><th>Source</th><th>Covers</th><th>Result</th></tr></thead><tbody>
     <tr><td>Black Sea MoU detention lists</td><td>${months.length ? esc(months[0] + " to " + months[months.length - 1] + " (" + months.length + " months)") : "Not available"}</td><td>${!bsInfo.ok && !months.length ? tag("grey", "Could not update") : bs.length ? tag("amber", bs.length + " detention(s)") : tag("green", "No detention")}</td></tr>
-    <tr><td>Indian Ocean MoU watch and under-performing lists</td><td>Current lists</td><td>${!ioInfo.ok && !io.length ? tag("grey", "Could not update") : io.length ? tag("amber", "Listed") : tag("green", "Not listed")}</td></tr>
+    <tr><td>US Coast Guard detentions</td><td>${usInfo.years && usInfo.years.length ? esc(usInfo.years.join(", ")) : "Not available"}</td><td>${!usInfo.ok && !us.length ? tag("grey", "Could not update") : us.length ? tag("amber", us.length + " detention(s)") : tag("green", "No detention")}</td></tr>
+    <tr><td>US Coast Guard banned ships</td><td>Current list</td><td>${usBan.length ? tag("red", "BANNED") : usInfo.banned ? tag("green", "Not banned") : tag("grey", "Could not update")}</td></tr>
+    <tr><td>Indian Ocean MoU watch and under-performing lists</td><td>Current lists</td><td>${!ioInfo.ok && !ioOnly.length ? tag("grey", "Could not update") : ioOnly.length ? tag("amber", "Listed") : tag("green", "Not listed")}</td></tr>
     <tr><td>Detentions you entered</td><td>From Equasis or other MoUs</td><td>${S.dets.length ? S.dets.length + " entered" : "None entered"}</td></tr>
     </tbody></table>
-    ${psc.detentions.length ? `<table class="stack" style="margin-top:10px"><thead><tr><th>Date</th><th>Source</th><th>ISM / SOLAS / MARPOL</th><th>Details</th></tr></thead><tbody>${psc.detentions.map(d => `<tr><td class="mono">${esc(d.date)}</td><td>${esc(d.source)}</td><td>${d.serious === true ? "Yes" : d.serious === false ? "No" : "Not stated"}</td><td>${esc(d.note || "")}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${psc.detentions.length ? `<table class="stack" style="margin-top:10px"><thead><tr><th>Date</th><th>Source</th><th>ISM / SOLAS / MARPOL</th><th>Details</th></tr></thead><tbody>${psc.detentions.map(d => `<tr><td class="mono">${esc(d.date)}</td><td>${esc(d.source)}</td><td>${d.serious === true ? "Yes" : d.serious === false ? "No" : "Not stated"}</td><td>${esc(d.note || "")}${d.url ? " " + link(d.url, "report (PDF)") : ""}</td></tr>`).join("")}</tbody></table>` : ""}
     ${io.map(e => `<div class="hit poss"><b>${esc(e.l)}</b><small>${esc(e.t)}</small></div>`).join("")}
-    <p class="sub" style="margin-top:10px">Not searched automatically: Paris, Tokyo, Mediterranean, Abuja and US Coast Guard records. Equasis shows inspections from all regions in one place. Add any detention you find under More details and the TZIRS level updates.</p>
-    <p class="links">${link("https://www.equasis.org/EquasisWeb/public/HomePage", "Equasis")}${link("https://portal.emsa.europa.eu/web/thetis/inspections", "Paris MoU (THETIS)")}${link("https://apcis.tmou.org/public/", "Tokyo MoU")}${link("https://portal.emsa.europa.eu/web/thetis-med/inspections", "Med MoU")}${link("https://cgmix.uscg.mil/PSIX/PSIXSearch.aspx", "US Coast Guard PSIX")}${link("https://parismou.org/detentions/", "Paris MoU current detentions")}${link("https://bsis.bsmou.org/public/", "Black Sea BSIS")}</p></section>`);
+    <p class="sub" style="margin-top:10px">Not searched automatically: Paris, Mediterranean, Tokyo, Abuja, Riyadh and Indian Ocean (detentions) records; the reasons are below. Equasis shows inspections from all regions in one place. Add any detention you find under More details and the TZIRS level updates.</p>
+    <p class="links">${link("https://www.equasis.org/EquasisWeb/public/HomePage", "Equasis")}${link("https://portal.emsa.europa.eu/web/thetis/inspections", "Paris MoU (THETIS)")}${link("https://apcis.tmou.org/public/", "Tokyo MoU")}${link("https://portal.emsa.europa.eu/web/thetis-med/inspections", "Med MoU")}${link("https://cgmix.uscg.mil/PSIX/PSIXSearch.aspx", "US Coast Guard PSIX")}${link("https://parismou.org/detentions/", "Paris MoU current detentions")}${link("https://bsis.bsmou.org/public/", "Black Sea BSIS")}${link("https://www.riyadhmou.org/", "Riyadh MoU")}${link("https://iomou.org/", "Indian Ocean MoU")}${link("https://abujamou.org/", "Abuja MoU")}</p></section>`);
 
   // news
   const nq = {C6: [`"IMO ${c.imo}" "DPRK"`, `"IMO ${c.imo}" "Nampo"`], C7: [`"IMO ${c.imo}" "Russia"`, `"IMO ${c.imo}" "Iran"`, `"IMO ${c.imo}" "IRISL"`], E1: name ? [`"${name}" "sanctions"`, `"${name}" "dark fleet"`, `"${name}" "detained"`, `"${name}" "arrest"`] : []};
@@ -284,10 +288,14 @@ function render() {
   L.push(`<section class="card"><h2>Not checked automatically, and why</h2><table class="stack"><thead><tr><th>Source</th><th>Why</th></tr></thead><tbody>${[
     ["Equasis", "Needs your own free login; automated use is not allowed.", "https://www.equasis.org/EquasisWeb/public/HomePage"],
     ["IMO GISIS", "Needs your own free login.", "https://gisis.imo.org/Public/SHIPS/Default.aspx"],
-    ["Paris MoU / THETIS", "Its terms do not allow storing or passing on the data without written permission.", "https://portal.emsa.europa.eu/web/thetis/inspections"],
-    ["Tokyo MoU, Abuja MoU, Black Sea BSIS", "Their terms do not allow commercial use without permission.", "https://apcis.tmou.org/public/"],
-    ["Mediterranean MoU", "No data service a website can use.", "https://portal.emsa.europa.eu/web/thetis-med/inspections"],
-    ["US Coast Guard PSIX", "Its data service cannot be called from a web page.", "https://cgmix.uscg.mil/PSIX/PSIXSearch.aspx"],
+    ["Paris MoU / THETIS", "No free data file; its terms do not allow storing or passing on the data without written permission.", "https://portal.emsa.europa.eu/web/thetis/inspections"],
+    ["Mediterranean MoU", "Its data is only in THETIS-Med, under the same terms as Paris MoU.", "https://portal.emsa.europa.eu/web/thetis-med/inspections"],
+    ["Tokyo MoU, Abuja MoU, Black Sea BSIS", "Their terms do not allow commercial use without permission. (Black Sea MoU monthly detention lists are used.)", "https://apcis.tmou.org/public/"],
+    ["Riyadh MoU", "No published list; its search page has a robot check.", "https://www.riyadhmou.org/"],
+    ["Indian Ocean MoU", "Its site refuses the daily update; open it to check.", "https://iomou.org/"],
+    ["US Coast Guard PSIX (inspections)", "Its data service cannot be called from a web page. (USCG detention reports and banned list are used.)", "https://cgmix.uscg.mil/PSIX/PSIXSearch.aspx"],
+    ["Ukraine NSDC sanctions register", "No public data file (and it lists people and companies, not ships). GUR's ship database is used.", "https://drs.nsdc.gov.ua/"],
+    ["France (Trésor) asset freeze list", "Its file does not answer the daily update. Its entries mostly follow the EU and UN lists, which are used.", "https://gels-avoirs.dgtresor.gouv.fr/"],
     ["AIS history (MarineTraffic, VesselFinder)", "Their terms do not allow automated collection.", "https://www.marinetraffic.com/"],
     ["Google", "Google does not allow automated searches; the links above open them.", "https://www.google.com/"]
   ].map(([s, why, u]) => `<tr><td>${link(u, s)}</td><td>${esc(why)}</td></tr>`).join("")}</tbody></table></section>`);

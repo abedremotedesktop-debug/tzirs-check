@@ -51,3 +51,64 @@ def mkpdf(lines):
     out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offs)
     out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF"
     return out.encode("latin-1")
+
+
+def make_extra(D):
+    """Small files in the formats of the lists added in v4.1 (Canada, Australia, Switzerland, New Zealand,
+    Japan, UN 1718 ships, Ukraine GUR). Returns the test IMO numbers."""
+    import openpyxl
+    L = os.path.join(D, "lists"); os.makedirs(L, exist_ok=True)
+    CA1, AU1, CH1, NZ1, JP1, UN1, GU1, CHX = (chk(x) for x in ("961111", "962222", "963333", "964444", "965555", "966666", "967777", "968888"))
+    open(f"{L}/CA.main.raw", "w").write(f"""<?xml version="1.0" encoding="utf-8"?><data-set>
+<record><Country-Pays>Russia / Russie</Country-Pays><EntityOrShip-EntiteOuNavire>Polar Fox</EntityOrShip-EntiteOuNavire><TitleOrShipType-TitreOuTypeDeNavire>Crude Oil Tanker</TitleOrShipType-TitreOuTypeDeNavire><ShipIMONumber-NumeroOMIDuNavire>{CA1}</ShipIMONumber-NumeroOMIDuNavire><Schedule-Annexe>1.1</Schedule-Annexe><Item-NumeroDarticle>7</Item-NumeroDarticle><DateOfListing-DateDinscription>2025-02-21</DateOfListing-DateDinscription></record>
+<record><Country-Pays>Russia / Russie</Country-Pays><EntityOrShip-EntiteOuNavire>Arctic Bridge Shipping LLC</EntityOrShip-EntiteOuNavire><Aliases-Alias>Arktik Bridzh</Aliases-Alias><Schedule-Annexe>1, Part 2</Schedule-Annexe><Item-NumeroDarticle>9</Item-NumeroDarticle></record>
+<record><Country-Pays>Belarus</Country-Pays><LastName-NomDeFamille>Orlov</LastName-NomDeFamille><GivenName-Prenom>Pavel</GivenName-Prenom><Schedule-Annexe>1, Part 1</Schedule-Annexe><Item-NumeroDarticle>3</Item-NumeroDarticle></record></data-set>""")
+
+    def xlsx(path, sheets):
+        wb = openpyxl.Workbook(); wb.remove(wb.active)
+        for name, rows in sheets.items():
+            ws = wb.create_sheet(name)
+            for r in rows:
+                ws.append(r)
+        wb.save(path)
+    xlsx(f"{L}/AU.main.raw", {"Consolidated List": [
+        ["Reference", "Name of Individual or Entity", "Type", "Name Type", "Alias Strength", "Date of Birth", "Place of Birth", "Citizenship",
+         "Address", "Additional Information", "Listing Information", "IMO Number", "Committees", "Control Date", "Instrument of Designation"],
+        ["8300", "GREY HERON", "Vessel", "Primary Name", None, None, None, None, None, "Previous names include ASTER", None, int(AU1), "Autonomous (Vessels)", dt.datetime(2025, 6, 18), "Designation 2025"],
+        ["8300a", "ASTER", "Vessel", "Alias", None, None, None, None, None, None, None, None, "Autonomous (Vessels)", None, None],
+        ["12", "Northern Lights Trading FZE", "Entity", "Primary Name", None, None, None, None, "Dubai", None, None, None, "Autonomous (Russia)", dt.datetime(2024, 1, 2), None]]})
+    xlsx(f"{L}/NZ.main.raw", {
+        "Russia Sanctions Register": [["Sanction Type", "Link"], [], ["Type", "Unique Identifier", "First name", "Middle name(s)", "Last name", "Name of Asset",
+            "Name of Service", "DOB", "Title", "Alias/Alternate Spellings", "Address", "Place of Birth", "Citizenship", "Citizenship 2", "Citizenship 3",
+            "Passport Number", "Sanction Status", "Date of Sanction"],
+            ["Entity", "ENT-9", "Volga Tanker Management", None, None, None, None, None, None, "VTM", "Moscow", None, None, None, None, None, "Sanctioned", dt.datetime(2025, 3, 1)]],
+        "Ships": [["Type", "Unique Identifier", "IMO Number", "Name of Ship as of Date of Sanction", "Date of Sanction", "Alias/Alternate Names", "Date of Additional Sanction",
+                   "Sanction Status", "Travel Ban", "Asset Freeze", "Aircraft Ban", "Ship Ban", "Service Prohibition", "Dealing with Securities", "Date Record Deleted", "Record Deleted Flag"],
+                  ["Ship", "SHP-9", int(NZ1), "Sea Lynx", dt.datetime(2025, 6, 19), "Lynx", None, "Sanctioned", None, None, None, "Yes"]]})
+    open(f"{L}/JP.alt.raw", "w", encoding="utf-8-sig").write(f"区分,番号,告示日付,告示番号,IMO番号\n1,001-000001,2026.10.2,1,{JP1}\n")
+    open(f"{L}/JP.main.raw", "w", encoding="utf-8-sig").write("区分,番号,告示日付,告示番号,個人・団体,氏名（日本語）,氏名（英語）,別名・別称（日本語）,別名・別称（英語）,旧称（日本語）,旧称（英語）,国連参照番号,リスト掲載日,その他の情報\n"
+        "1,001-000002,2022.3.1,2,団体,テスト,Baltic Star Shipping Co.,,BSS Co.,,,,,住所 Address St Petersburg\n")
+    open(f"{L}/UN_1718.main.raw", "w").write("#,vessel_name,imo_number,mmsi,flag,call_sign,type,other_information,date_of_designation,designated_owner\n"
+        f'1,1: KUM SAN 2: Golden Way,{UN1},,1: Togo 2: Sierra Leone,,Tanker,"Ship-to-ship transfer of oil, 2018.",30-Mar-18,\n')
+    card = lambda i, name, imo: (f'<a class="d-block component-link item-cell h-100" data-pjax="0" href="https://war-sanctions.gur.gov.ua/en/transport/ships/{i}">'
+        f'<div class="col-4 text-white">\n Ship name\n</div>\n<div class="col-8 yellow font-weight-bold text-uppercase">\n{name}\n</div>\n</div>\n</div>'
+        f'<div class="col-4 text-white">\n IMO\n</div>\n<div class="col-8 yellow font-weight-bold">\n{imo}\n</div>\n</div>\n</div>'
+        f'<div class="col-4 text-white">\n Flag (current)\n</div>\n<div class="col-8 yellow font-weight-bold">\n<span class=\'text-nowrap\'><img src=\'x.svg\' alt=\'Gabon\'> Gabon</span>\n</div>\n</div>\n</div>'
+        f'<div class="long-text-multiline text-left">Shadow fleet tanker.<br>On May 20, 2025, the EU imposed sanctions on the vessel.</div></a>')
+    open(f"{L}/UA_GUR.main.raw", "w").write("<html>Total: 2" + card(11, "DARK ORCA", GU1) + card(12, "PALE MOON", chk("969999")) + "</html>")
+    nm = lambda n: f'<name name-type="primary-name"><name-part order="1" name-part-type="whole-name"><value>{n}</value></name-part></name>'
+    open(f"{L}/CH.main.raw", "w").write(f"""<?xml version="1.0" encoding="UTF-8"?><swiss-sanctions-list list-type="whole-list" date="2026-12-12">
+<sanctions-program ssid="1"><program-key lang="eng">Russia</program-key><sanctions-set ssid="77" lang="eng">annex 30 (Ships)</sanctions-set></sanctions-program>
+<target ssid="501"><sanctions-set-id>77</sanctions-set-id><object object-type="vessel"><identity main="true">{nm("Kestrel Star")}</identity><other-information>IMO Number: {CH1}</other-information></object>
+<modification modification-type="listed" effective-date="2025-05-20"/></target>
+<target ssid="502"><sanctions-set-id>77</sanctions-set-id><object object-type="vessel"><identity main="true">{nm("Old Delisted")}</identity><other-information>IMO Number: {CHX}</other-information></object>
+<modification modification-type="de-listed" effective-date="2025-09-01"><added><target ssid="502"><object object-type="vessel"><identity>{nm("Old Delisted")}</identity></object></target></added></modification>
+<modification modification-type="listed" effective-date="2024-01-01"/></target>
+<target ssid="503"><sanctions-set-id>77</sanctions-set-id><entity><identity main="true">{nm("Kestrel Maritime Ltd")}</identity></entity></target>
+</swiss-sanctions-list>""")
+    meta = json.load(open(f"{L}/meta.json"))
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    for k in ("CA", "AU", "CH", "NZ", "JP", "UN_1718", "UA_GUR"):
+        meta[k] = {"ok": True, "downloaded": now, "sizes": {}, "error": None}
+    json.dump(meta, open(f"{L}/meta.json", "w"))
+    return {"CA1": CA1, "AU1": AU1, "CH1": CH1, "CHX": CHX, "NZ1": NZ1, "JP1": JP1, "UN1": UN1, "GU1": GU1}

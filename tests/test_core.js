@@ -24,6 +24,19 @@ assert.deepStrictEqual(r.imoHits.map(h => h.list).sort(), ["EU_VESSELS", "UK"]);
 r = TZ.screen({imo: "9074729", name: "Sea Breeze One", parties: []}, ships, parties);
 assert(r.imoHits.length === 0 && r.nameHits.length === 1 && r.nameHits[0].strength.startsWith("name only"), r.nameHits);
 
+// lists added in v4.1: found by IMO; a Japanese entry without a ship name gives no name to screen
+for (const [k, list] of [["CA1", "CA"], ["AU1", "AU"], ["CH1", "CH"], ["NZ1", "NZ"], ["JP1", "JP"], ["UN1", "UN_1718"], ["GU1", "UA_GUR"]]) {
+  r = TZ.screen({imo: imos[k], parties: []}, ships, parties);
+  assert.deepStrictEqual(r.imoHits.map(h => h.list), [list], k);
+  assert(TZ.LIST_NAMES[list], list);
+}
+r = TZ.screen({imo: imos.JP1, parties: []}, ships, parties);
+assert(r.listNames.length === 0 && r.nameHits.length === 0, r);
+r = TZ.screen({imo: imos.CHX, parties: []}, ships, parties);
+assert(r.imoHits.length === 0);
+r = TZ.screen({imo: "9074729", parties: [{role: "Technical manager", name: "Volga Tanker Management LLC"}]}, ships, parties);
+assert(r.partyHits.some(h => h.list === "NZ"), r.partyHits);
+
 // owners and people
 r = TZ.screen({imo: "9074729", parties: [{role: "Registered owner", name: "Kapitan Shipping Limited"}, {role: "UBO", name: "Ivan Petrov"},
   {role: "Technical manager", name: "Golden Horizon Ship Management"}, {role: "Commercial operator", name: "Clean Harbour Trading"}]}, ships, parties);

@@ -10,7 +10,8 @@
   const MATCH = 85, STRONG = 95;
   const LIST_NAMES = {
     UN: "UN Security Council", EU: "EU consolidated list", EU_VESSELS: "EU designated ships", OFAC_SDN: "OFAC SDN (USA)",
-    OFAC_CONS: "OFAC non-SDN (USA)", UK: "UK sanctions list"
+    OFAC_CONS: "OFAC non-SDN (USA)", UK: "UK sanctions list", CA: "Canada", AU: "Australia", CH: "Switzerland (SECO)",
+    NZ: "New Zealand", JP: "Japan", UN_1718: "UN 1718 DPRK ships", UA_GUR: "Ukraine (GUR War & Sanctions)"
   };
 
   function imoDigits(s) { return String(s || "").replace(/\D/g, ""); }
@@ -109,7 +110,7 @@
       seen.add(r.list + "|" + r.id);
       out.imoHits.push({ list: r.list, listName: LIST_NAMES[r.list] || r.list, id: r.id, type: r.type, program: r.program,
                          imos: r.imos, info: r.info, matched: r.names[0], score: 100, strength: "IMO match" });
-      for (const n of r.names) if (r.type === "v" && !out.listNames.some(x => normName(x) === normName(n))) out.listNames.push(n);
+      for (const n of r.names) if (r.type === "v" && !/^IMO \d{7}\b/.test(n) && !out.listNames.some(x => normName(x) === normName(n))) out.listNames.push(n);
     }
     const vnames = [c.name, ...(c.formerNames || []), ...out.listNames].filter(x => x && x.trim());
     const done = new Set();
@@ -164,7 +165,7 @@
     const notes = [];
     if (d36.length === 3) notes.push("The policy table puts 3 detentions in both AMBER (1-3) and RED (3+); this tool applies RED.");
     if (d6.length) notes.push(d6.length + " detention(s) in the last 6 months: flag and discuss with TZIRS before submission, whatever the total.");
-    if (unknown.length) notes.push(unknown.length + " detention(s) come from lists that do not give the grounds: check in Equasis whether they were ISM, SOLAS or MARPOL related.");
+    if (unknown.length) notes.push(unknown.length + " detention(s) not marked as ISM, SOLAS or MARPOL related or not: read the grounds (USCG report, Equasis) to decide.");
     return { n36: d36.length, n12: d12.length, n6: d6.length, serious: serious.length, unknown: unknown.length, level, tone, action, notes,
              detentions: list.sort((a, b) => b._t - a._t).map(d => { const x = Object.assign({}, d); delete x._t; return x; }) };
   }

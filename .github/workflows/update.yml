@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install pypdf rapidfuzz
+      - run: pip install pypdf rapidfuzz openpyxl
 
       # yesterday's downloaded files: a list that fails today keeps its last good copy
       - uses: actions/cache@v4

@@ -1,11 +1,11 @@
-# TZIRS vessel check (web version 4.0)
+# TZIRS vessel check (web version 4.1)
 
 A free website for the TZIRS agent due diligence checks. Open it on a phone or any computer, type an IMO number and the result shows at once. Save it as a PDF with the **Save as PDF** button.
 
 ## What it checks by itself
 
-- **Sanctions (C1 to C5):** UN, EU, OFAC SDN and non-SDN (USA), UK FCDO list, and the EU ship designations table. Exact IMO match on every list, then the names the lists give for that IMO, your ship names and the owner, manager, operator and beneficial owners you type in.
-- **Port state control (D):** Black Sea MoU monthly detention lists for the last 36 months, Indian Ocean MoU watch list and under-performing ships list. The TZIRS PSC level (green, amber, red) is worked out from these and from any detention you add from Equasis.
+- **Sanctions (C1 to C7):** UN, UN 1718 Committee DPRK ships, EU, OFAC SDN and non-SDN (USA), UK FCDO list, the EU ship designations table, Canada (SEMA), Australia (DFAT), Switzerland (SECO), New Zealand (MFAT Russia register), Japan (MOF asset freeze list and ships banned from Japanese ports), and Ukraine's GUR War & Sanctions ship database (facts only, credited to the Defence Intelligence of Ukraine, with a link to each ship's page). Exact IMO match on every list, then the names the lists give for that IMO, your ship names and the owner, manager, operator and beneficial owners you type in.
+- **Port state control (D):** US Coast Guard detentions (yearly reports for the last 3 years and this year's list, with the grounds) and its banned ships list, Black Sea MoU monthly detention lists for the last 36 months, Indian Ocean MoU watch list and under-performing ships list. The TZIRS PSC level (green, amber, red) is worked out from these and from any detention you add from Equasis.
 - **Age:** over 25 amber, over 30 red.
 - **News (C6, C7, E1):** world news of the last 3 months from the GDELT Project, plus ready Google searches.
 - **Ship facts** from Wikidata, where it has the ship.
@@ -17,10 +17,14 @@ The site downloads all lists once a day (04:15 UTC) and builds a small index, so
 | Source | Why |
 |---|---|
 | Equasis, IMO GISIS | Need your own login. |
-| Paris MoU / THETIS | Terms do not allow storing or passing on the data without permission. |
+| Paris MoU / THETIS | No free data file; terms do not allow storing or passing on the data without permission. |
+| Mediterranean MoU | Its data is only in THETIS-Med, under the same terms. |
 | Tokyo MoU, Abuja MoU, Black Sea BSIS | Terms do not allow commercial use without permission. |
-| Mediterranean MoU | No data service a website can use. |
-| US Coast Guard PSIX | Its data service cannot be called from a web page. |
+| Riyadh MoU | No published list; its search page has a robot check. |
+| Indian Ocean MoU | Its site refuses GitHub's servers, so the daily update usually cannot read it. |
+| US Coast Guard PSIX (inspections) | Its data service cannot be called from a web page (USCG detention reports are used). |
+| Ukraine NSDC register | No public data file; it lists people and companies, not ships (GUR's ship database is used). |
+| France (Trésor) asset freeze list | Its file does not answer the daily update; it mostly follows the EU and UN lists. |
 | MarineTraffic, VesselFinder, Google | Terms do not allow automated use. |
 
 The result page has one-click links to all of them. Equasis shows inspections from every region, so check it for each ship.

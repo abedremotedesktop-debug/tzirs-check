@@ -19,14 +19,18 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.environ.get("TZIRS_DD_DATA") or os.path.join(os.path.dirname(HERE), "work")
 os.environ["TZIRS_DD_DATA"] = WORK
 sys.path.insert(0, HERE)
 import tzirs_dd as T  # noqa: E402  (parsers and downloaders shared with the PC version)
+import extra_sources as X  # noqa: E402  (Canada, Australia, Switzerland, New Zealand, Japan, UN 1718 ships, Ukraine GUR)
 
-T.UA = "TZIRS-DD-Web/4.0 (vessel due diligence index; daily build)"
+X.register()
+
+T.UA = "TZIRS-DD-Web/4.1 (vessel due diligence index; daily build)"
 TYPES = {"vessel": "v", "entity": "e", "individual": "i", "aircraft": "a", "unknown": "u"}
 DATE_RX = re.compile(r"\b(\d{2})\.(\d{2})\.(\d{4})\b")
 IMO7 = re.compile(r"(?<!\d)(\d{7})(?!\d)")
@@ -44,7 +48,12 @@ def short(s, n):
 # ---------------------------------------------------------------- sanctions lists
 def build_sanctions(download=True):
     if download:
-        T.update_all(force=True)
+        extra = {x["key"] for x in X.EXTRA_SOURCES}
+        for src in T.SOURCES:
+            if src["key"] in extra:
+                X.download(src)
+            else:
+                T.download_source(src, force=True)
     meta = T.load_meta()
     lists, ships, parties = [], [], []
     for src in T.SOURCES:
@@ -163,6 +172,159 @@ def build_iomou(download=True):
     return info, by_imo
 
 
+# ---------------------------------------------------------------- US Coast Guard
+USCG_BASE = "https://www.dco.uscg.mil"
+USCG_DET_PAGE = (USCG_BASE + "/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Inspections-Compliance-CG-5PC-/"
+                 "Commercial-Vessel-Compliance/Foreign-Offshore-Compliance-Division/Port-State-Control/Detentions/")
+USCG_BAN_PAGE = USCG_DET_PAGE.replace("/Detentions/", "/BannedVessels/")
+MDY = re.compile(r"\b(\d{1,2})[-/](\d{1,2})[-/](\d{4})\b")
+
+
+def _mdy(s):
+    m = MDY.search(s or "")
+    if not m:
+        return ""
+    try:
+        return dt.date(int(m.group(3)), int(m.group(1)), int(m.group(2))).isoformat()
+    except ValueError:
+        return ""
+
+
+def _cells(tr):
+    return [html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", c))).strip()
+            for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S | re.I)]
+
+
+def _fetch(url, path, download, timeout=120):
+    if download:
+        try:
+            data, _ = T._http(url, timeout=timeout)
+            if len(data) > 2000:
+                open(path, "wb").write(data)
+        except Exception as e:
+            if not os.path.exists(path):
+                raise
+            print(f"  note: {url} not reached ({type(e).__name__}), using the copy from an earlier day")
+    return open(path, "rb").read()
+
+
+def uscg_page_rows(page, today):
+    """Detentions of the current year listed on the USCG page: IMO, name, status, flag, report link."""
+    out, month = [], ""
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S | re.I):
+        hm = re.search(r"<strong>\s*([A-Z][a-z]+ \d{4})\s*</strong>", tr)
+        if 'class="sheader"' in tr or (hm and not IMO7.search(re.sub(r"<[^>]+>", " ", tr))):
+            if hm:
+                try:
+                    month = dt.datetime.strptime(hm.group(1), "%B %Y").strftime("%Y-%m")
+                except ValueError:
+                    pass
+            continue
+        c = _cells(tr)
+        if len(c) < 4 or not re.fullmatch(r"\d{7}", c[0].replace(" ", "")):
+            continue
+        imo = c[0].replace(" ", "")
+        if not T.imo_valid(imo):
+            continue
+        href = re.search(r'href="([^"]+\.pdf)"', tr, re.I)
+        fname = href.group(1).rsplit("/", 1)[-1] if href else ""
+        folder = re.search(r"/(20\d{4})/", href.group(1)) if href else None
+        date = _mdy(fname) or (f"{folder.group(1)[:4]}-{folder.group(1)[4:]}" if folder else month)
+        if not date:
+            continue
+        url = urllib.parse.urljoin(USCG_BASE + "/", href.group(1).lstrip("/")).replace(" ", "%20") if href else ""
+        out.append((imo, {"d": date, "r": short(f"{c[1].replace('*', '').strip()}, flag {c[3]}, status {c[2]}", 160), "u": url}))
+    return out
+
+
+def uscg_pdf_rows(txt):
+    """Yearly USCG detention reports: one block per detention starting with 'Ship Name:'."""
+    out = []
+    for blk in re.split(r"Ship Name:", txt)[1:]:
+        imo = re.search(r"IMO Number:\s*(\d{7})", blk)
+        date = re.search(r"Date of Action:\s*([\d/]+)", blk)
+        if not imo or not date or not T.imo_valid(imo.group(1)):
+            continue
+        if re.search(r"Action Taken:\s*(?!Detention)\w", blk) and "Detention" not in blk[:800]:
+            continue
+        get = lambda k: (re.search(k + r":\s*([^\n]+)", blk) or [None, ""])[1].strip()
+        name = blk.split("\n", 1)[0].strip()
+        cats = []
+        for m in re.finditer(r"\b(\d{5}) - ([A-Za-z][^\n]{2,60})", blk):
+            cat = m.group(1) + " " + re.sub(r"\s+", " ", m.group(2)).strip()
+            if cat not in cats:
+                cats.append(cat)
+        ism = any(c.startswith("15") for c in cats)
+        note = f"{name}, {get('Port')}, flag {get('Flag')}. Deficiencies: " + "; ".join(cats[:6])
+        if ism:
+            note += ". ISM-related deficiency listed (code 15xxx)"
+        out.append((imo.group(1), {"d": _mdy(date.group(1)), "r": short(note, 240), "ism": ism}))
+    return out
+
+
+def build_uscg(today, download=True):
+    info = {"key": "USCG", "name": "US Coast Guard detentions (yearly reports and this year's list) and banned ships", "ok": False,
+            "error": None, "downloaded": now_iso(), "link": USCG_DET_PAGE, "years": []}
+    folder = os.path.join(WORK, "psc", "uscg")
+    os.makedirs(folder, exist_ok=True)
+    by_imo, banned, errs = {}, {}, []
+    cutoff = (today - dt.timedelta(days=int(37 * 30.44))).isoformat()
+
+    def add(imo, row):
+        if not row["d"] or row["d"] < cutoff[: len(row["d"])]:
+            return
+        lst = by_imo.setdefault(imo, [])
+        if not any(x["d"][:10] == row["d"][:10] for x in lst):
+            lst.append(row)
+
+    page = ""
+    try:
+        page = _fetch(USCG_DET_PAGE, os.path.join(folder, "detentions.html"), download).decode("utf-8", "replace")
+        rows = uscg_page_rows(page, today)
+        for imo, row in rows:
+            add(imo, row)
+        if rows:
+            info["years"].append(f"{max(r['d'] for _, r in rows)[:7]} (latest on the USCG page)")
+    except Exception as e:
+        errs.append(f"detentions page: {type(e).__name__}: {e}")
+    links = {}
+    for href in re.findall(r'href="([^"]*detentions/[^"]*\.pdf)"', page, re.I):
+        if re.search(r"/20\d{4}/", href):
+            continue
+        y = re.search(r"(20\d{2})", href.rsplit("/", 1)[-1]) or re.search(r"/(20\d{2})Detentions/", href)
+        if y and int(y.group(1)) >= today.year - 3:
+            links.setdefault(int(y.group(1)), urllib.parse.urljoin(USCG_BASE + "/", href.lstrip("/")).replace(" ", "%20"))
+    for y, url in sorted(links.items()):
+        path = os.path.join(folder, f"{y}.pdf")
+        try:
+            data = _fetch(url, path, download and (y >= today.year - 1 or not os.path.exists(path)), timeout=180)
+            txt = T.pdf_text(data)
+            n = 0
+            for imo, row in uscg_pdf_rows(txt):
+                add(imo, row)
+                n += 1
+            info["years"].append(f"{y} ({n} detentions)")
+        except Exception as e:
+            errs.append(f"{y} report: {type(e).__name__}: {e}")
+    try:
+        bp = _fetch(USCG_BAN_PAGE, os.path.join(folder, "banned.html"), download).decode("utf-8", "replace")
+        for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", bp, re.S | re.I):
+            c = _cells(tr)
+            if len(c) >= 3 and re.fullmatch(r"\d{7}", c[0]) and T.imo_valid(c[0]):
+                banned.setdefault(c[0], []).append({"l": "Banned from operating in US waters (USCG)",
+                                                    "t": short(" | ".join(x for x in c[1:] if x), 240)})
+        info["banned"] = len(banned)
+    except Exception as e:
+        errs.append(f"banned ships page: {type(e).__name__}: {e}")
+    info["ships"] = len(by_imo)
+    info["detentions"] = sum(len(v) for v in by_imo.values())
+    info["ok"] = info["detentions"] > 50 and not any("detentions page" in x for x in errs)
+    info["error"] = "; ".join(errs) or None
+    if not info["years"]:
+        info["error"] = (info["error"] or "") + " No USCG detention report could be read."
+    return info, by_imo, banned
+
+
 # ---------------------------------------------------------------- main
 def write(path, obj):
     tmp = path + ".tmp"
@@ -178,16 +340,20 @@ def main(out_dir, download=True, today=None):
     lists, ships, parties = build_sanctions(download)
     bs_info, bs = build_bsmou(today, download)
     io_info, io = build_iomou(download)
+    us_info, us, usban = build_uscg(today, download)
     built = now_iso()
     write(os.path.join(out_dir, "ships.json"), {"built": built, "rows": ships})
     write(os.path.join(out_dir, "parties.json"), {"built": built, "rows": parties})
-    write(os.path.join(out_dir, "psc.json"), {"built": built, "bsmou": bs, "iomou": io})
-    write(os.path.join(out_dir, "meta.json"), {"built": built, "version": "4.0", "lists": lists, "psc": [bs_info, io_info]})
+    write(os.path.join(out_dir, "psc.json"), {"built": built, "bsmou": bs, "iomou": io, "uscg": us, "uscgban": usban})
+    write(os.path.join(out_dir, "meta.json"), {"built": built, "version": "4.1", "lists": lists, "psc": [bs_info, io_info, us_info]})
     ok = sum(1 for x in lists if x["ok"])
     print(f"Built {built}: {ok}/{len(lists)} sanctions lists, {len(ships)} ship records, {len(parties)} other records; "
           f"Black Sea MoU {len(bs_info['months'])} months, {bs_info.get('detentions', 0)} detentions; "
-          f"IOMOU {io_info.get('ships', 0)} ships")
-    for x in lists + [bs_info, io_info]:
+          f"IOMOU {io_info.get('ships', 0)} ships; USCG {us_info.get('detentions', 0)} detentions ({', '.join(us_info['years'])}), "
+          f"{us_info.get('banned', 0)} banned ships")
+    for x in lists:
+        print(f"  {x['key']}: {'ok' if x['ok'] else 'NOT OK'}, {x['records']} records, {x['ships']} ships, list date {x['published']}")
+    for x in lists + [bs_info, io_info, us_info]:
         if x.get("error"):
             print(f"  WARNING {x['key']}: {x['error']}")
     return ok
