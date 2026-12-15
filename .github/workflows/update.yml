@@ -1,0 +1,65 @@
+name: Update lists and website
+
+on:
+  schedule:
+    - cron: "15 4 * * *"   # every day at 04:15 UTC (07:15 in Turkey)
+  workflow_dispatch:         # "Run workflow" button on the Actions tab
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install pypdf rapidfuzz
+
+      # yesterday's downloaded files: a list that fails today keeps its last good copy
+      - uses: actions/cache@v4
+        with:
+          path: work
+          key: lists-${{ github.run_id }}
+          restore-keys: lists-
+
+      - name: Download the lists and build the index
+        run: python builder/build_index.py site/data
+
+      - name: Record the update (keeps the daily schedule switched on)
+        if: github.event_name == 'schedule'
+        run: |
+          python -c "import json;m=json.load(open('site/data/meta.json'));print(m['built']);[print(l['key'],l['ok'],l['records']) for l in m['lists']]" > last_update.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add last_update.txt
+          git commit -m "Daily list update" || true
+          git push || true
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

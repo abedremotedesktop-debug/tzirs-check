@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TZIRS vessel check</title>
+<meta name="description" content="Type an IMO number and see sanctions list matches, port state control detentions, ship age and news for the TZIRS agent due diligence checklist. Save the result as a PDF.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0e1a3a);--ink:light-dark(#0b1f4b,#e8ecf6);--soft:light-dark(#4a5878,#a9b4cf);--line:light-dark(#d5dbe8,#24325a);--band:#0b1f4b;--acc:#e0115f;--red:light-dark(#b3123d,#ff5c86);--redbg:light-dark(#fde7ee,#3a0f22);--amb:light-dark(#8a5a00,#ffc24d);--ambbg:light-dark(#fff3d6,#3a2c08);--grn:light-dark(#11734b,#4fd99a);--grnbg:light-dark(#e2f6ec,#0b2e22)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+header{background:var(--band);color:#fff;padding:22px 16px 72px}
+header .in,main{max-width:980px;margin:0 auto}
+header h1{font-size:clamp(30px,6vw,46px)}
+header p{margin:6px 0 0;color:#c7d0e6;font-size:15px}
+main{padding:0 16px 48px;margin-top:-56px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+form .row{display:flex;gap:10px;flex-wrap:wrap}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
+input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input:focus,textarea:focus,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#imo{font-size:26px;font-family:"Red Hat Display",sans-serif;letter-spacing:.04em;flex:1 1 220px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:0 22px;min-height:48px;cursor:pointer;background:var(--acc);color:#fff}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
+details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+.status{font-size:14px;color:var(--soft);margin-top:10px}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-top:12px}
+.big{border-radius:12px;padding:12px 14px}
+.big b{display:block;font:700 34px/1 "Red Hat Display",sans-serif}
+.red{background:var(--redbg);color:var(--red)}.amber{background:var(--ambbg);color:var(--amb)}.green{background:var(--grnbg);color:var(--grn)}.grey{background:var(--bg);color:var(--soft)}
+.tag{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+h2{font-size:22px;margin-bottom:4px}
+.sub{color:var(--soft);font-size:14px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 8px;border-top:1px solid var(--line)}
+th{font-size:13px;color:var(--soft);font-weight:500;border-top:0}
+.hit{border-left:4px solid var(--red);padding:8px 12px;margin:8px 0;background:var(--redbg);border-radius:0 8px 8px 0;font-size:15px}
+.hit.poss{border-color:var(--amb);background:var(--ambbg)}
+.hit small{display:block;color:var(--soft);overflow-wrap:anywhere}
+ul.pts{margin:6px 0 0;padding-left:20px}
+.links a{display:inline-block;margin:4px 12px 4px 0}
+.mono{font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.det{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px}
+.det input[type=date]{width:auto}
+.det label.ck{display:flex;gap:6px;align-items:center;min-height:44px;color:var(--ink)}
+.det input[type=checkbox]{width:22px;height:22px}
+footer{color:var(--soft);font-size:13px;max-width:980px;margin:0 auto;padding:0 16px 30px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--soft);font-size:12px}.stack td:empty{display:none}}
+@media print{:root{color-scheme:light}body{background:#fff;font-size:12px}header{padding:10px 0;background:#fff;color:#0b1f4b}header p{color:#333}main{margin:0;padding:0}.card{break-inside:avoid;border:1px solid #bbb;padding:10px}.noprint,form,.btns,footer .noprint{display:none!important}a{text-decoration:none}}
+</style>
+</head>
+<body>
+<header><div class="in"><h1>TZIRS vessel check</h1><p id="dataline">Loading the lists…</p></div></header>
+<main>
+<form class="card noprint" id="f" autocomplete="off">
+  <label for="imo">IMO number</label>
+  <div class="row"><input id="imo" inputmode="numeric" maxlength="12" placeholder="9123456" required><button id="go" type="submit">Check</button></div>
+  <details id="more"><summary>More details (optional: names, owner, year built, detentions you found)</summary>
+    <div class="grid">
+      <div><label for="vname">Vessel name</label><input id="vname"></div>
+      <div><label for="former">Former names (separate with ;)</label><input id="former"></div>
+      <div><label for="year">Year built</label><input id="year" inputmode="numeric" maxlength="4"></div>
+      <div><label for="stype">Ship type</label><input id="stype" placeholder="e.g. Oil tanker"></div>
+      <div><label for="owner">Registered owner</label><input id="owner"></div>
+      <div><label for="manager">Technical manager</label><input id="manager"></div>
+      <div><label for="operator">Commercial operator</label><input id="operator"></div>
+      <div><label for="ubo">Beneficial owners / other parties (separate with ;)</label><input id="ubo"></div>
+    </div>
+    <h3 style="font-size:17px;margin-top:16px">Detentions found in Equasis or other MoU databases</h3>
+    <div id="dets"></div>
+    <div class="det"><div><label for="ddate">Detention date</label><input type="date" id="ddate"></div>
+      <label class="ck"><input type="checkbox" id="dser"> ISM, SOLAS or MARPOL related</label>
+      <div><label for="dsrc">Where found</label><input id="dsrc" placeholder="Equasis, Tokyo MoU…"></div>
+      <button type="button" class="ghost" id="dadd">Add</button></div>
+  </details>
+  <p class="status" id="st"></p>
+</form>
+<div id="out"></div>
+</main>
+<footer><p>Sanctions lists: UN, EU, OFAC (USA), UK FCDO, EU ship designations (Danish Maritime Authority table). PSC: Black Sea MoU monthly detention lists, Indian Ocean MoU lists. Lists are downloaded once a day by the site itself. News search by the GDELT Project. Ship data from Wikidata (CC0). This page helps with the TZIRS agent checks; it does not replace them, and the agent signs the declaration.</p></footer>
+<script src="core.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const link = (u, t) => /^https:\/\//.test(u || "") ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u)}</a>` : esc(t || "");
+const fmt = iso => { if (!iso) return "unknown"; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleString(undefined, {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
+const S = { meta: null, ships: null, parties: null, psc: null, dets: [], news: null, wiki: null, run: 0 };
+
+async function getJSON(u) { const r = await fetch(u, {cache: "no-cache"}); if (!r.ok) throw new Error(u + ": " + r.status); return r.json(); }
+async function load() {
+  try {
+    const [meta, ships, psc] = await Promise.all([getJSON("data/meta.json"), getJSON("data/ships.json"), getJSON("data/psc.json")]);
+    S.meta = meta; S.psc = psc; S.ships = TZ.buildIndex(ships.rows, "ships");
+    const ok = meta.lists.filter(l => l.ok).length;
+    const age = (Date.now() - new Date(meta.built)) / 36e5;
+    $("dataline").textContent = `Lists updated ${fmt(meta.built)} · ${ok} of ${meta.lists.length} sanctions lists, ${ships.rows.length.toLocaleString()} listed ships` + (age > 50 ? " · WARNING: data is more than 2 days old" : "");
+    if (S.pending) check();
+    getJSON("data/parties.json").then(p => { S.parties = TZ.buildIndex(p.rows, "parties"); if (S.last) render(); }).catch(e => { S.partiesErr = String(e); if (S.last) render(); });
+  } catch (e) {
+    $("dataline").textContent = "The lists could not be loaded. Reload the page; if it stays, the daily update may have failed.";
+    S.loadErr = String(e);
+  }
+}
+
+function caseFromForm() {
+  const split = s => s.split(/[;\n]+/).map(x => x.trim()).filter(Boolean);
+  const parties = [["Registered owner", $("owner").value], ["Technical manager", $("manager").value], ["Commercial operator", $("operator").value]]
+    .filter(p => p[1].trim()).map(([role, name]) => ({role, name}));
+  split($("ubo").value).forEach(n => parties.push({role: "UBO", name: n}));
+  return { imo: TZ.imoDigits($("imo").value), name: $("vname").value.trim(), formerNames: split($("former").value),
+           year: $("year").value.trim(), type: $("stype").value.trim(), parties };
+}
+
+function check() {
+  const c = caseFromForm();
+  if (c.imo.length !== 7) { $("st").textContent = "Type the 7-digit IMO number."; return; }
+  if (!S.ships) { S.pending = true; $("st").textContent = "The lists are still loading; the result will show in a moment."; return; }
+  S.pending = false;
+  history.replaceState(null, "", "?imo=" + c.imo);
+  S.run++; S.news = null; S.wiki = null;
+  S.last = c; S.checked = new Date();
+  render();
+  const run = S.run;
+  wikidata(c.imo).then(w => { if (run === S.run) { S.wiki = w; render(); } });
+  news(c.imo, c.name || (S.res && S.res.listNames[0]) || "", run).then(n => { if (run === S.run) { S.news = n; render(); } });
+  $("out").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
+
+async function wikidata(imo) {
+  const q = `SELECT ?ship ?shipLabel ?flagLabel ?typeLabel ?inception WHERE { ?ship wdt:P458 "${imo}" . OPTIONAL { ?ship wdt:P8047 ?flag } OPTIONAL { ?ship wdt:P31 ?type } OPTIONAL { ?ship wdt:P571 ?inception } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 20`;
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(q), {signal: ctl.signal, headers: {Accept: "application/sparql-results+json"}});
+    const rows = (await r.json()).results.bindings;
+    if (!rows.length) return {ok: true, found: false};
+    const v = k => [...new Set(rows.filter(x => x[k]).map(x => x[k].value))];
+    return {ok: true, found: true, name: v("shipLabel")[0] || "", flag: v("flagLabel").join(", "), type: v("typeLabel").join(", "), year: (v("inception")[0] || "").slice(0, 4), url: v("ship")[0] || ""};
+  } catch (e) { return {ok: false, error: String(e)}; }
+}
+
+async function news(imo, name, run) {
+  const qs = [`"${imo}"`];
+  const nm = (name || "").replace(/[^A-Za-z0-9 \-]/g, " ").trim();
+  if (nm.length >= 4) qs.push(`"${nm}" (vessel OR tanker OR ship OR IMO)`);
+  const out = {ok: false, articles: [], errors: [], queries: []}, seen = new Set();
+  for (let i = 0; i < qs.length; i++) {
+    if (i) await new Promise(r => setTimeout(r, 5500));
+    if (run !== S.run) return out;
+    try {
+      const ctl = new AbortController(); setTimeout(() => ctl.abort(), 20000);
+      const u = "https://api.gdeltproject.org/api/v2/doc/doc?" + new URLSearchParams({query: qs[i], mode: "artlist", format: "json", maxrecords: "75", timespan: "3months", sort: "datedesc"});
+      const r = await fetch(u, {signal: ctl.signal});
+      const t = (await r.text()).trim();
+      if (!t.startsWith("{")) throw new Error(t.slice(0, 120) || "empty answer");
+      out.ok = true; out.queries.push(qs[i]);
+      for (const a of (JSON.parse(t).articles || [])) {
+        if (seen.has(a.url)) continue; seen.add(a.url);
+        const d = (a.seendate || "").replace(/^(\d{4})(\d{2})(\d{2}).*/, "$1-$2-$3");
+        out.articles.push({title: a.title || a.url, url: a.url, date: d, domain: a.domain || "", topics: TZ.newsTopics(a.title)});
+      }
+    } catch (e) { out.errors.push(String(e)); }
+  }
+  return out;
+}
+
+const glink = q => "https://www.google.com/search?q=" + encodeURIComponent(q);
+const tag = (tone, t) => `<span class="tag ${tone}">${esc(t)}</span>`;
+function hitHtml(h, poss) {
+  const imos = h.imos && h.imos.length ? " · IMO " + h.imos.join(", ") : "";
+  return `<div class="hit${poss ? " poss" : ""}"><b>${esc(h.listName)}</b>: ${esc(h.matched)} ${h.subject ? "(searched: " + esc(h.subject) + (h.role ? ", " + esc(h.role) : "") + ")" : ""} · ${esc(h.strength)}${h.score < 100 ? " " + h.score + "%" : ""}
+    <small>Ref ${esc(h.id)}${h.program ? " · " + esc(h.program) : ""}${esc(imos)}${h.info ? " · " + esc(h.info) : ""}</small></div>`;
+}
+
+function render() {
+  const c = S.last; if (!c) return;
+  const today = new Date();
+  const res = TZ.screen(c, S.ships, S.parties); S.res = res;
+  const w = S.wiki && S.wiki.found ? S.wiki : null;
+  const name = c.name || res.listNames[0] || (w && w.name) || "";
+  const year = c.year || (w && w.year) || "";
+  const stype = c.type || (w && w.type) || "";
+  const red = [], amber = [], open = [];
+  const validImo = TZ.imoValid(c.imo);
+  if (!validImo) red.push("IMO check digit is wrong: the number is not a valid ship IMO number.");
+
+  // sanctions
+  const byList = {};
+  for (const h of res.imoHits.concat(res.nameHits)) (byList[h.list] = byList[h.list] || []).push(h);
+  res.imoHits.forEach(h => red.push(`Ship IMO is listed: ${h.listName} (ref ${h.id}${h.program ? ", " + h.program : ""}).`));
+  res.nameHits.forEach(h => amber.push(`Possible ship-name match on ${h.listName}: ${h.matched} (${h.strength}${h.score < 100 ? " " + h.score + "%" : ""}). Compare IMO and details.`));
+  res.partyHits.forEach(h => (h.strength === "strong" ? red : amber).push(`${h.role} "${h.subject}" ${h.strength === "strong" ? "matches" : "may match"} ${h.listName}: ${h.matched} (${h.score}%).`));
+  const failed = S.meta.lists.filter(l => !l.ok);
+  failed.forEach(l => open.push(`${l.name} could not be updated: search it by hand.`));
+
+  // PSC
+  const bs = (S.psc.bsmou[c.imo] || []).map(d => ({date: d.d, serious: null, source: "Black Sea MoU list " + d.m, note: d.r}));
+  const io = S.psc.iomou[c.imo] || [];
+  const psc = TZ.pscAssess(bs.concat(S.dets.map(d => ({date: d.date, serious: d.serious, source: d.src || "Entered by you"}))), today);
+  if (psc.tone === "red") red.push(`PSC: ${psc.level} (${psc.n36} detention(s) in 36 months).`);
+  if (psc.tone === "amber") amber.push(`PSC: ${psc.level} (${psc.n36} detention(s) in 36 months).`);
+  psc.notes.forEach(n => amber.push("PSC: " + n));
+  io.forEach(e => amber.push(`Indian Ocean MoU ${e.l} names this IMO.`));
+  open.push("Equasis: PSC inspections and detentions in all regions, last 36 months (needs your login).");
+  open.push("Equasis or GISIS: name and flag history, owner and manager.");
+
+  const age = TZ.ageAssess(year, stype, today);
+  if (age.tone === "red") red.push("Age: " + age.note);
+  if (age.tone === "amber") amber.push("Age: " + age.note);
+  if (age.tone === "grey") open.push("Year built: " + age.note);
+  if (!c.parties.length) open.push("Owner, manager and beneficial owners: add them under More details to screen them.");
+
+  if (S.news && S.news.ok) {
+    const risky = S.news.articles.filter(a => a.topics.length);
+    if (risky.length) amber.push(`${risky.length} news article(s) in the last 3 months mention sanctions, detention, Russia, Iran or North Korea. Read them.`);
+  } else if (S.news) open.push("News search could not run from this page: use the search links in the news section.");
+
+  const L = [];
+  L.push(`<section class="card"><h2>IMO ${esc(c.imo)}${name ? " · " + esc(name) : ""}</h2><p class="sub">Checked ${fmt(S.checked.toISOString())} against lists updated ${fmt(S.meta.built)}</p>
+    <div class="verdict"><div class="big ${red.length ? "red" : "grey"}"><b>${red.length}</b>red points</div><div class="big ${amber.length ? "amber" : "grey"}"><b>${amber.length}</b>to look at</div><div class="big grey"><b>${open.length}</b>still to check yourself</div><div class="big ${psc.tone}"><b style="font-size:22px">${esc(psc.level)}</b>TZIRS PSC level</div></div>
+    ${red.length ? `<h3 style="margin-top:14px;font-size:17px">Red points</h3><ul class="pts">${red.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>` : ""}
+    ${amber.length ? `<h3 style="margin-top:14px;font-size:17px">To look at</h3><ul class="pts">${amber.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>` : ""}
+    ${open.length ? `<h3 style="margin-top:14px;font-size:17px">Still to check yourself</h3><ul class="pts">${open.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>` : ""}
+    <div class="btns"><button type="button" id="pdf">Save as PDF</button><button type="button" class="ghost" id="again">New check</button></div></section>`);
+
+  // identity
+  L.push(`<section class="card"><h2>Ship identity (A1, A2)</h2><table class="stack"><thead><tr><th>Item</th><th>Finding</th><th>Source</th></tr></thead><tbody>
+    <tr><td>IMO check digit</td><td>${validImo ? tag("green", "Valid") : tag("red", "Not valid")}</td><td>IMO number rule</td></tr>
+    <tr><td>Name on sanctions lists</td><td>${res.listNames.length ? esc(res.listNames.join("; ")) : "Not on any list by IMO"}</td><td>Sanctions lists</td></tr>
+    <tr><td>Wikidata record</td><td>${S.wiki == null ? "Searching…" : w ? esc([w.name, w.flag && "flag " + w.flag, w.type, w.year && "built " + w.year].filter(Boolean).join(" · ")) + " " + link(w.url, "open") : S.wiki.ok ? "No record (normal for most ships)" : "Could not be reached"}</td><td>Wikidata</td></tr>
+    <tr><td>Year built</td><td>${tag(age.tone, age.level)} ${esc(age.note)}</td><td>${c.year ? "Entered by you" : w && w.year ? "Wikidata" : "Not known"}</td></tr>
+    </tbody></table><p class="links">${link("https://www.equasis.org/EquasisWeb/public/HomePage", "Equasis")}${link("https://gisis.imo.org/Public/SHIPS/Default.aspx", "IMO GISIS")}${link("https://www.balticshipping.com/vessel/imo/" + c.imo, "BalticShipping")}${link("https://www.vesselfinder.com/vessels/details/" + c.imo, "VesselFinder")}${link("https://www.marinetraffic.com/en/ais/details/ships/imo:" + c.imo, "MarineTraffic")}</p></section>`);
+
+  // sanctions
+  L.push(`<section class="card"><h2>Sanctions (C1 to C5)</h2><p class="sub">Exact IMO match on every list, the names the lists give for this IMO, and your ship names (90% or closer).</p>
+    <table class="stack"><thead><tr><th>List</th><th>Result</th><th>List date</th></tr></thead><tbody>${S.meta.lists.map(l => {
+      const hs = byList[l.key] || [], imoHit = hs.some(h => h.strength === "IMO match");
+      const r = !l.ok ? tag("grey", "Could not update") : imoHit ? tag("red", "LISTED") : hs.length ? tag("amber", "Possible name match") : tag("green", "Not listed");
+      return `<tr><td>${esc(TZ.LIST_NAMES[l.key] || l.name)} (${esc(l.ref)})</td><td>${r}</td><td class="mono">${esc(l.published || "")}${l.published ? "<br>" : ""}<small>downloaded ${fmt(l.downloaded)}</small></td></tr>`;
+    }).join("")}</tbody></table>
+    ${res.imoHits.map(h => hitHtml(h)).join("")}${res.nameHits.map(h => hitHtml(h, true)).join("")}
+    <p class="links">${link("https://sanctionssearch.ofac.treas.gov/", "OFAC search")}${link("https://search-uk-sanctions-list.service.gov.uk/", "UK search")}${link("https://www.sanctionsmap.eu/", "EU sanctions map")}${link("https://scsanctions.un.org/search/", "UN search")}</p></section>`);
+
+  // parties
+  L.push(`<section class="card"><h2>Owner, manager and other parties (B, C)</h2>${!c.parties.length ? `<p class="sub">No names entered. Open More details above to add the owner, manager, operator and beneficial owners.</p>` :
+    `<p class="sub">${S.parties ? "Screened on every list (85% or closer)." : S.partiesErr ? "The company and person lists could not be loaded; reload the page." : "Loading company and person lists…"}</p>
+    <table class="stack"><thead><tr><th>Role</th><th>Name</th><th>Result</th></tr></thead><tbody>${c.parties.map(p => {
+      const hs = res.partyHits.filter(h => h.subject === p.name && h.role === p.role);
+      return `<tr><td>${esc(p.role)}</td><td>${esc(p.name)}</td><td>${!S.parties ? "…" : hs.length ? tag(hs.some(h => h.strength === "strong") ? "red" : "amber", hs.length + " possible match(es)") : tag("green", "No match")}</td></tr>`;
+    }).join("")}</tbody></table>${res.partyHits.map(h => hitHtml(h, h.strength !== "strong")).join("")}`}</section>`);
+
+  // PSC
+  const bsInfo = S.meta.psc.find(p => p.key === "BSMOU") || {}, ioInfo = S.meta.psc.find(p => p.key === "IOMOU") || {};
+  const months = bsInfo.months || [];
+  L.push(`<section class="card"><h2>Port state control, last 36 months (D)</h2>
+    <div class="verdict"><div class="big ${psc.tone}"><b style="font-size:22px">${esc(psc.level)}</b>${esc(psc.action)}</div><div class="big grey"><b>${psc.n36}</b>detentions in 36 months (${psc.n12} in 12, ${psc.n6} in 6)</div></div>
+    ${psc.notes.length ? `<ul class="pts">${psc.notes.map(n => "<li>" + esc(n) + "</li>").join("")}</ul>` : ""}
+    <table class="stack" style="margin-top:10px"><thead><tr><th>Source</th><th>Covers</th><th>Result</th></tr></thead><tbody>
+    <tr><td>Black Sea MoU detention lists</td><td>${months.length ? esc(months[0] + " to " + months[months.length - 1] + " (" + months.length + " months)") : "Not available"}</td><td>${!bsInfo.ok && !months.length ? tag("grey", "Could not update") : bs.length ? tag("amber", bs.length + " detention(s)") : tag("green", "No detention")}</td></tr>
+    <tr><td>Indian Ocean MoU watch and under-performing lists</td><td>Current lists</td><td>${!ioInfo.ok && !io.length ? tag("grey", "Could not update") : io.length ? tag("amber", "Listed") : tag("green", "Not listed")}</td></tr>
+    <tr><td>Detentions you entered</td><td>From Equasis or other MoUs</td><td>${S.dets.length ? S.dets.length + " entered" : "None entered"}</td></tr>
+    </tbody></table>
+    ${psc.detentions.length ? `<table class="stack" style="margin-top:10px"><thead><tr><th>Date</th><th>Source</th><th>ISM / SOLAS / MARPOL</th><th>Details</th></tr></thead><tbody>${psc.detentions.map(d => `<tr><td class="mono">${esc(d.date)}</td><td>${esc(d.source)}</td><td>${d.serious === true ? "Yes" : d.serious === false ? "No" : "Not stated"}</td><td>${esc(d.note || "")}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${io.map(e => `<div class="hit poss"><b>${esc(e.l)}</b><small>${esc(e.t)}</small></div>`).join("")}
+    <p class="sub" style="margin-top:10px">Not searched automatically: Paris, Tokyo, Mediterranean, Abuja and US Coast Guard records. Equasis shows inspections from all regions in one place. Add any detention you find under More details and the TZIRS level updates.</p>
+    <p class="links">${link("https://www.equasis.org/EquasisWeb/public/HomePage", "Equasis")}${link("https://portal.emsa.europa.eu/web/thetis/inspections", "Paris MoU (THETIS)")}${link("https://apcis.tmou.org/public/", "Tokyo MoU")}${link("https://portal.emsa.europa.eu/web/thetis-med/inspections", "Med MoU")}${link("https://cgmix.uscg.mil/PSIX/PSIXSearch.aspx", "US Coast Guard PSIX")}${link("https://parismou.org/detentions/", "Paris MoU current detentions")}${link("https://bsis.bsmou.org/public/", "Black Sea BSIS")}</p></section>`);
+
+  // news
+  const nq = {C6: [`"IMO ${c.imo}" "DPRK"`, `"IMO ${c.imo}" "Nampo"`], C7: [`"IMO ${c.imo}" "Russia"`, `"IMO ${c.imo}" "Iran"`, `"IMO ${c.imo}" "IRISL"`], E1: name ? [`"${name}" "sanctions"`, `"${name}" "dark fleet"`, `"${name}" "detained"`, `"${name}" "arrest"`] : []};
+  const arts = S.news && S.news.ok ? S.news.articles.slice().sort((a, b) => b.topics.length - a.topics.length).slice(0, 15) : [];
+  L.push(`<section class="card"><h2>News and media (C6, C7, E1)</h2>
+    <p class="sub">${S.news == null ? "Searching world news of the last 3 months…" : S.news.ok ? `${S.news.articles.length} article(s) in the last 3 months (GDELT Project), ${S.news.articles.filter(a => a.topics.length).length} on sanctions, detention, Russia, Iran or North Korea.` : "The news search could not run from this page. Use the search links below."}</p>
+    ${arts.length ? `<table class="stack"><thead><tr><th>Date</th><th>Article</th><th>Topic</th></tr></thead><tbody>${arts.map(a => `<tr><td class="mono">${esc(a.date)}</td><td>${link(a.url, a.title)} <small>${esc(a.domain)}</small></td><td>${esc(a.topics.join(", ") || "-")}</td></tr>`).join("")}</tbody></table>` : ""}
+    <p class="links"><b>News list</b> ${link("https://api.gdeltproject.org/api/v2/doc/doc?" + new URLSearchParams({query: `"${c.imo}"`, mode: "artlist", format: "html", maxrecords: "75", timespan: "3months", sort: "datedesc"}), "GDELT: IMO " + c.imo)}${name ? link("https://api.gdeltproject.org/api/v2/doc/doc?" + new URLSearchParams({query: `"${name.replace(/[^A-Za-z0-9 \-]/g, " ").trim()}" (vessel OR tanker OR ship OR IMO)`, mode: "artlist", format: "html", maxrecords: "75", timespan: "3months", sort: "datedesc"}), "GDELT: " + name) : ""}</p>
+    ${Object.entries(nq).map(([k, qs]) => qs.length ? `<p class="links"><b>${k}</b> ${qs.map(q => link(glink(q), q)).join("")}</p>` : "").join("")}</section>`);
+
+  // not automatic
+  L.push(`<section class="card"><h2>Not checked automatically, and why</h2><table class="stack"><thead><tr><th>Source</th><th>Why</th></tr></thead><tbody>${[
+    ["Equasis", "Needs your own free login; automated use is not allowed.", "https://www.equasis.org/EquasisWeb/public/HomePage"],
+    ["IMO GISIS", "Needs your own free login.", "https://gisis.imo.org/Public/SHIPS/Default.aspx"],
+    ["Paris MoU / THETIS", "Its terms do not allow storing or passing on the data without written permission.", "https://portal.emsa.europa.eu/web/thetis/inspections"],
+    ["Tokyo MoU, Abuja MoU, Black Sea BSIS", "Their terms do not allow commercial use without permission.", "https://apcis.tmou.org/public/"],
+    ["Mediterranean MoU", "No data service a website can use.", "https://portal.emsa.europa.eu/web/thetis-med/inspections"],
+    ["US Coast Guard PSIX", "Its data service cannot be called from a web page.", "https://cgmix.uscg.mil/PSIX/PSIXSearch.aspx"],
+    ["AIS history (MarineTraffic, VesselFinder)", "Their terms do not allow automated collection.", "https://www.marinetraffic.com/"],
+    ["Google", "Google does not allow automated searches; the links above open them.", "https://www.google.com/"]
+  ].map(([s, why, u]) => `<tr><td>${link(u, s)}</td><td>${esc(why)}</td></tr>`).join("")}</tbody></table></section>`);
+
+  // sources
+  L.push(`<section class="card"><h2>Sources and dates</h2><table class="stack"><thead><tr><th>Source</th><th>Records</th><th>Updated</th></tr></thead><tbody>${S.meta.lists.map(l => `<tr><td>${link(l.search, l.name)}</td><td class="mono">${l.ok ? l.records.toLocaleString() + " (" + l.ships.toLocaleString() + " ships)" : "-"}</td><td>${l.ok ? fmt(l.downloaded) : "Not updated: " + esc(l.error || "")}</td></tr>`).join("")}
+    ${S.meta.psc.map(p => `<tr><td>${link(p.link, p.name)}</td><td class="mono">${(p.ships || 0).toLocaleString()} ships</td><td>${fmt(p.downloaded)}${p.error ? "<br><small>" + esc(p.error) + "</small>" : ""}</td></tr>`).join("")}</tbody></table></section>`);
+
+  $("out").innerHTML = L.join("");
+  $("pdf").onclick = () => { try { window.print(); } catch (e) {} };
+  $("again").onclick = () => { $("f").reset(); S.dets = []; drawDets(); S.last = null; $("out").innerHTML = ""; history.replaceState(null, "", location.pathname); $("imo").focus(); };
+  $("st").textContent = "";
+}
+
+function drawDets() {
+  $("dets").innerHTML = S.dets.map((d, i) => `<div class="det"><span class="mono">${esc(d.date)}</span> · ${d.serious ? "ISM/SOLAS/MARPOL" : "other"} · ${esc(d.src || "Entered by you")} <button type="button" class="ghost" data-i="${i}">Remove</button></div>`).join("");
+}
+$("dets").addEventListener("click", e => { const i = e.target.dataset.i; if (i != null) { S.dets.splice(+i, 1); drawDets(); if (S.last) render(); } });
+$("dadd").addEventListener("click", () => {
+  if (!$("ddate").value) { $("ddate").focus(); return; }
+  S.dets.push({date: $("ddate").value, serious: $("dser").checked, src: $("dsrc").value.trim()});
+  $("ddate").value = ""; $("dser").checked = false; $("dsrc").value = "";
+  drawDets(); if (S.last) render();
+});
+$("f").addEventListener("submit", e => { e.preventDefault(); check(); });
+const q = new URLSearchParams(location.search).get("imo");
+if (q) { $("imo").value = q; S.pending = true; }
+load();
+}
+</script>
+</body>
+</html>
